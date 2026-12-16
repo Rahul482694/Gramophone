@@ -18,6 +18,8 @@ from PIL import Image
 
 IGNORE_TOP = 0.06
 IGNORE_BOTTOM = 0.04
+# Scrollbars live at the very edge and appear in only some screenshots.
+IGNORE_SIDE = 0.015
 
 
 def screen_name(path):
@@ -34,12 +36,13 @@ def compare(a, b):
     w, h = a.size
     top = int(h * IGNORE_TOP)
     bottom = h - int(h * IGNORE_BOTTOM)
-    na = np.asarray(a, dtype=np.int16)[top:bottom]
-    nb = np.asarray(b, dtype=np.int16)[top:bottom]
+    side = int(w * IGNORE_SIDE)
+    na = np.asarray(a, dtype=np.int16)[top:bottom, side:w - side]
+    nb = np.asarray(b, dtype=np.int16)[top:bottom, side:w - side]
     delta = np.abs(na - nb).sum(axis=2)
     changed = delta > 24
     mask = np.zeros((h, w), dtype=bool)
-    mask[top:bottom] = changed
+    mask[top:bottom, side:w - side] = changed
     return float(changed.mean()), mask
 
 

@@ -55,9 +55,12 @@ class BlacklistFolderAdapter(
                 activity.gramophoneApplication.reader.foldersFlow).combine(if (isWhitelist)
                 activity.gramophoneApplication.whiteListSetFlow else activity.gramophoneApplication
                     .blackListSetFlow) { newFolderArray, newFolderFilter ->
-                // Entries added by hand (a single excluded file, for example) are not part of the
-                // scanned folders, so they are merged in here to keep them visible and undoable.
-                val sortedFolderArray = (newFolderArray + newFolderFilter).distinct().sorted()
+                // A single excluded file is not one of the scanned folders, so it is merged in
+                // here to keep it visible and undoable. Folders are deliberately left out: the app
+                // seeds its own list of system folders that have no music in them, and showing
+                // those would change this screen.
+                val excludedFiles = newFolderFilter.filter { File(it).isFile }
+                val sortedFolderArray = (newFolderArray + excludedFiles).distinct().sorted()
                 val oldFolderArray = folderArray?.toList()
                 val oldFolderFilter = folderFilter?.toSet()
                 val diff = if (oldFolderArray != null && oldFolderFilter != null)
