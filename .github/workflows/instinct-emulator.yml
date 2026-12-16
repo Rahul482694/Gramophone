@@ -54,9 +54,9 @@ jobs:
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-          for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do
-            adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true
-          done
+            for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do
+              adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true
+            done
             ls -la out/*.mp4 || true
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
