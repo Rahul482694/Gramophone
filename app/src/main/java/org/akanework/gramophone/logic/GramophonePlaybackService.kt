@@ -126,6 +126,8 @@ import org.akanework.gramophone.logic.utils.CrossfadeController
 import org.akanework.gramophone.logic.utils.Flags
 import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.LoudnessNormalizer
+import org.akanework.gramophone.logic.utils.PlayHistory
+import org.akanework.gramophone.logic.utils.PlayTracker
 import org.akanework.gramophone.logic.utils.LrcUtils.LrcParserOptions
 import org.akanework.gramophone.logic.utils.LrcUtils.extractAndParseLyrics
 import org.akanework.gramophone.logic.utils.LrcUtils.loadAndParseLyricsFile
@@ -227,6 +229,16 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private lateinit var afFormatTracker: AfFormatTracker
     private lateinit var rgAp: ReplayGainAudioProcessor
     private lateinit var crossfade: CrossfadeController
+    private lateinit var playHistory: PlayHistory
+    private lateinit var playTracker: PlayTracker
+    private val playTrackerTicker = object : Runnable {
+        override fun run() {
+            if (this@GramophonePlaybackService::playTracker.isInitialized) {
+                endedWorkaroundPlayer?.let { playTracker.tick(it) }
+            }
+            handler.postDelayed(this, 2_000)
+        }
+    }
     private var rgMode = 0 // 0 = disabled, 1 = track, 2 = album, 3 = smart
     private var updatedLyricAtLeastOnce = false
     private val downstreamFormat = hashSetOf<Pair<Any, Pair<Int, Format>>>()
@@ -468,6 +480,10 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         player.exoPlayer.setShuffleOrder(CircularShuffleOrder(player, 0, 0, Random.nextLong()))
         crossfade = CrossfadeController(prefs, player.exoPlayer) { createCrossfadePlayer() }
         crossfade.start()
+        // Listening history is recorded from the day this build runs; it only grows forward.
+        playHistory = PlayHistory(this)
+        playTracker = PlayTracker(playHistory)
+        handler.postDelayed(playTrackerTicker, 2_000)
         lastPlayedManager = LastPlayedManager(this, player)
         lastPlayedManager.allowSavingState = false
         libraryTreeLoader = LibraryTreeLoader(
@@ -865,6 +881,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         endedWorkaroundPlayer!!.stop()
         handler.removeCallbacks(timer)
         handler.removeCallbacks(sendLyrics)
+        handler.removeCallbacks(playTrackerTicker)
         mediaSession!!.setOptOutOfMediaButtonPlaybackResumption(controller!!.currentTimeline.isEmpty)
         proxy?.let {
             it.adapter.closeProfileProxy(BluetoothProfile.A2DP, it.a2dp)
