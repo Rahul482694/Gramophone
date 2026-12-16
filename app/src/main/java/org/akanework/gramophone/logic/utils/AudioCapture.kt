@@ -52,6 +52,7 @@ object AudioCapture {
     private var file: File? = null
     private var out: RandomAccessFile? = null
     private var mix = FloatArray(0)
+    private val cursors = HashMap<String, Int>()
     private var flushedFrames = 0
     private var startMillis = 0L
     private var clippedSamples = 0L
@@ -71,6 +72,7 @@ object AudioCapture {
                 write(ByteArray(44)) // header, filled in on stop
             }
             mix = FloatArray(rate * 10)
+            cursors.clear()
             flushedFrames = 0
             startMillis = SystemClock.elapsedRealtime()
             clippedSamples = 0
@@ -99,14 +101,20 @@ object AudioCapture {
      * Called from the audio thread with the PCM a player is about to render. [format] describes the
      * bytes: 16-bit integer or 32-bit float, any channel count. Everything is mixed down to mono.
      */
-    fun submit(pcm: ByteArray, format: AudioProcessor.AudioFormat, nowMillis: Long) {
+    fun submit(pcm: ByteArray, format: AudioProcessor.AudioFormat, nowMillis: Long, source: String) {
         if (!isEnabled || pcm.isEmpty()) return
         val channels = max(1, format.channelCount)
         val mono = toMono(pcm, format.encoding, channels)
         if (mono.isEmpty()) return
         synchronized(lock) {
             if (!enabled) return
-            val offset = ((nowMillis - startMillis) * sampleRate / 1000L).toInt()
+            // Each player has its own stream: the first block of a stream is placed by the wall
+            // clock, and after that its blocks follow one another. Placing every block by the wall
+            // clock instead let a player that renders in bursts pile blocks on top of each other,
+            // which summed past full scale and clipped.
+            val offset = cursors.getOrPut(source) {
+                ((nowMillis - startMillis) * sampleRate / 1000L).toInt().coerceAtLeast(0)
+            }
             if (offset < 0) return
             val needed = offset + mono.size
             if (needed > sampleRate * MAX_SECONDS) return
@@ -120,6 +128,7 @@ object AudioCapture {
                 if (value > 1f || value < -1f) clippedSamples++
                 mix[offset + i] = value
             }
+            cursors[source] = offset + mono.size
             submittedBlocks++
             // Keep the file roughly current so a killed run still leaves usable audio behind.
             val completeUpTo = offset - sampleRate / 2
@@ -194,6 +203,7 @@ object AudioCapture {
 
     private fun stopLocked() {
         enabled = false
+        cursors.clear()
         out = null
         mix = FloatArray(0)
     }
@@ -205,8 +215,17 @@ object AudioCapture {
  */
 class CaptureAudioProcessor : BaseAudioProcessor() {
 
+    /**
+     * Tells the two players apart: each has its own processor instance, and the capture keeps a
+     * separate write cursor per stream so they can be mixed against each other.
+     */
+    private val source = "player-" + System.identityHashCode(this)
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (!AudioCapture.isEnabled) return AudioProcessor.AudioFormat.NOT_SET
+        // It has to stay in the chain even while no capture is running: the chain is built once,
+        // when the player is created, and a processor that refuses the format there is dropped for
+        // the life of the player. It just does nothing until a capture starts.
+        if (!BuildConfig.DEBUG) return AudioProcessor.AudioFormat.NOT_SET
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
             inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
         ) {
@@ -223,7 +242,7 @@ class CaptureAudioProcessor : BaseAudioProcessor() {
         output.flip()
         val copy = ByteArray(size)
         output.duplicate().get(copy)
-        AudioCapture.submit(copy, inputAudioFormat, SystemClock.elapsedRealtime())
+        AudioCapture.submit(copy, inputAudioFormat, SystemClock.elapsedRealtime(), source)
     }
 
     override fun onReset() {

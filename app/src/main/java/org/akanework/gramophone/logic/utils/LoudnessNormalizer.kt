@@ -66,8 +66,13 @@ object LoudnessNormalizer {
 }
 
 /**
- * Applies [LoudnessNormalizer]. Sits after ReplayGain in the audio chain, handles 16-bit and float
- * PCM, and disables itself when the feature is off or the encoding is something else.
+ * Applies [LoudnessNormalizer]. Sits after ReplayGain in the audio chain and handles 16-bit and
+ * float PCM.
+ *
+ * It stays in the chain while the feature is off and copies its input through untouched. It has to:
+ * the processor chain is built once, when the player is created, so a processor that refuses the
+ * format then is dropped for the life of the player, and turning the switch on later would do
+ * nothing until the app was restarted.
  *
  * The measurement updates once per [LoudnessNormalizer.WINDOW_MS] window; the gain then walks
  * towards the level that measurement asks for, frame by frame, so there is no step at a window
@@ -88,7 +93,6 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
         get() = gain
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (!LoudnessNormalizer.enabled) return AudioProcessor.AudioFormat.NOT_SET
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
             inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
         ) {
@@ -108,6 +112,13 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val frameCount = inputBuffer.remaining() / inputAudioFormat.bytesPerFrame
         if (frameCount <= 0) return
+        if (!LoudnessNormalizer.enabled) {
+            // Off: hand the audio through and forget the measurement, so switching it on starts
+            // from the level that is playing rather than from a stale one.
+            onReset()
+            replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
+            return
+        }
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val channels = inputAudioFormat.channelCount
         val isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT

@@ -78,12 +78,11 @@ class LoudnessNormalizerTest {
     }
 
     @Test
-    fun staysOutOfTheChainWhenDisabled() {
-        LoudnessNormalizer.enabled = false
-        val processor = LoudnessNormalizerAudioProcessor()
-        val applied = processor.configure(format)
-        assertEquals(AudioProcessor.AudioFormat.NOT_SET, applied)
+    fun passesAudioThroughWhenDisabled() {
+        val processor = processor(enabled = false)
+        val out = feed(processor, 0.05, 0.5)
         assertEquals(1f, processor.currentGain, 1e-6f)
+        assertTrue("the level changed while it was off: ${rms(out)}", rms(out) in 0.033..0.038)
     }
 
     @Test

@@ -431,12 +431,12 @@ class InstinctUiTourTest {
         // Turn it on where a listener would: its own row in Audio settings, on camera.
         mark("norm-settings-start")
         startActivity("org.akanework.gramophone.ui.fragments.settings.AudioSettingsActivity")
-        device.wait(Until.findObject(By.textContains("Keep the level")), 5_000)
+        device.wait(Until.findObject(By.textContains("Even out the level")), 5_000)
         Thread.sleep(1_000)
         shot("normalisation-setting-off")
         record(
             "toggled sound normalisation in the settings UI",
-            toggleRow("Keep the level between quiet and loud", "loudness_normalization"),
+            toggleRow("Even out the level between quiet and loud", "loudness_normalization"),
             "enabled=${prefs().getBoolean("loudness_normalization", false)}"
         )
         Thread.sleep(1_000)
