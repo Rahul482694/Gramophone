@@ -84,6 +84,30 @@ def biggest_step(data, rate, window=None):
     return step, db(before), db(after), at, steps[:3]
 
 
+def window_level(data, rate, start_s, end_s):
+    """Level of a stretch of the recording, in dBFS."""
+    a = max(0, int(start_s * rate))
+    b = min(len(data), int(end_s * rate))
+    if b - a < int(0.1 * rate):
+        return None
+    segment = data[a:b].astype(np.float64)
+    return db(float(np.sqrt((segment ** 2).mean())))
+
+
+def sustained_step(data, rate, at):
+    """The level before the handover against the level after it has settled.
+
+    Measuring two windows a second apart caught the first moments of the new track, before the
+    normaliser has brought it down, and called that the step. The step that matters is the one a
+    listener hears once the new track is under way.
+    """
+    before = window_level(data, rate, at - 2.5, at - 1.0)
+    after = window_level(data, rate, at + 1.5, at + 3.0)
+    if before is None or after is None:
+        return None
+    return after - before, before, after
+
+
 def parse_window(text):
     if not text:
         return None
@@ -91,27 +115,36 @@ def parse_window(text):
     return float(start or 0), float(end or 1e9)
 
 
-def mode_normalisation(off_path, on_path, window=None):
+def mode_normalisation(off_path, on_path, window=None, at=None):
     ok = True
     results = {}
     for name, path in (("off", off_path), ("on", on_path)):
         data, rate = load(path)
-        found = biggest_step(data, rate, window)
-        if found is None:
-            print(f"{name}: no usable audio in {path}")
-            return 1
-        step, before, after, at, top = found
+        if at is not None:
+            found = sustained_step(data, rate, at)
+            if found is None:
+                print(f"{name}: nothing either side of {at:.1f}s in {path}")
+                return 1
+            step, before, after = found
+            where = f"across the handover at {at:.1f}s"
+        else:
+            found = biggest_step(data, rate, window)
+            if found is None:
+                print(f"{name}: no usable audio in {path}")
+                return 1
+            step, before, after, where_at, top = found
+            where = f"at {where_at:.1f}s"
+            others = ", ".join(f"{s[0]:.1f} dB at {s[1]:.1f}s" for s in top[1:])
+            if others:
+                print(f"     next biggest steps: {others}")
         peak = float(np.abs(data).max())
         clipped = int((np.abs(data) > 0.999).sum())
         results[name] = step
         print(
-            f"{name:3s}: level step {step:6.2f} dB at {at:5.1f}s "
+            f"{name:3s}: level step {step:6.2f} dB {where} "
             f"({before:6.1f} dBFS -> {after:6.1f} dBFS), peak {db(peak):5.1f} dBFS, "
             f"{clipped} clipped samples"
         )
-        others = ", ".join(f"{s[0]:.1f} dB at {s[1]:.1f}s" for s in top[1:])
-        if others:
-            print(f"     next biggest steps: {others}")
     improvement = results["off"] - results["on"]
     print(f"step reduced by {improvement:.2f} dB with normalisation on")
     if improvement < 3.0:
@@ -167,11 +200,11 @@ def main():
         window = None
         if args and not args[0].startswith("--"):
             window = parse_window(args.pop(0))
+        at = None
         if len(args) >= 2 and args[0] == "--at":
             at = float(args[1])
-            window = (max(0.0, at - 2.5), at + 2.5)
-            print(f"looking for the handover within 2.5 s of {at:.1f} s")
-        return mode_normalisation(sys.argv[2], sys.argv[3], window)
+            print(f"measuring the step across the handover at {at:.1f} s")
+        return mode_normalisation(sys.argv[2], sys.argv[3], window, at)
     if mode == "crossfade":
         return mode_crossfade(sys.argv[2])
     print(__doc__)
