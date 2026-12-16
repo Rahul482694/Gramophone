@@ -164,11 +164,12 @@ def mode_crossfade(path):
     # Walk the recording and find the moment where both tones are in it: the crossfade overlap.
     # The summed loudness of an equal power fade is flat, so the loudest moment is not the overlap
     # and cannot be used to find it.
-    # Half a second: long enough for both tones to show up in the same window even when the
-    # emulator's audio thread stalls and the two players' streams land a little apart.
-    step = max(1, int(0.5 * rate))
+    # The fade happens in the first seconds of the recording; later on there is other music in it,
+    # where both bands can be loud at once for reasons that have nothing to do with a crossfade.
+    step = max(1, int(0.1 * rate))
+    search_to = min(len(data), int(25 * rate))
     best = None
-    for start in range(0, max(0, len(data) - step), step):
+    for start in range(0, max(0, search_to - step), step):
         segment = data[start:start + step]
         if len(segment) < step:
             break
