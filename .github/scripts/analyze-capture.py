@@ -108,6 +108,19 @@ def sustained_step(data, rate, at):
     return after - before, before, after
 
 
+def find_sustained_step(data, rate, search_to=45.0):
+    """The biggest settled level change in the recording, which is the change of track."""
+    end = min(len(data) / float(rate), search_to)
+    best = None
+    t = 3.0
+    while t < end - 3.0:
+        found = sustained_step(data, rate, t)
+        if found is not None and (best is None or found[0] > best[0]):
+            best = (found[0], t, found[1], found[2])
+        t += 0.5
+    return best
+
+
 def parse_window(text):
     if not text:
         return None
@@ -128,15 +141,12 @@ def mode_normalisation(off_path, on_path, window=None, at=None):
             step, before, after = found
             where = f"across the handover at {at:.1f}s"
         else:
-            found = biggest_step(data, rate, window)
+            found = find_sustained_step(data, rate, window[1] if window else 45.0)
             if found is None:
                 print(f"{name}: no usable audio in {path}")
                 return 1
-            step, before, after, where_at, top = found
+            step, where_at, before, after = found
             where = f"at {where_at:.1f}s"
-            others = ", ".join(f"{s[0]:.1f} dB at {s[1]:.1f}s" for s in top[1:])
-            if others:
-                print(f"     next biggest steps: {others}")
         peak = float(np.abs(data).max())
         clipped = int((np.abs(data) > 0.999).sum())
         results[name] = step

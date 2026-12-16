@@ -427,7 +427,7 @@ class InstinctUiTourTest {
             .commit()
         Thread.sleep(1_000)
         // With it off: a quiet tone then a loud one, so the level jump is in the recording.
-        recordCapture("capture-normalisation-off")
+        recordCaptureBetween("capture-normalisation-off", "Instinct A Quiet", 22.0)
 
         // Turn it on where a listener would: its own row in Audio settings, on camera.
         mark("norm-settings-start")
@@ -446,7 +446,7 @@ class InstinctUiTourTest {
         device.pressHome()
 
         // The same two tones with it on: the jump between them has to shrink.
-        recordCapture("capture-normalisation-on")
+        recordCaptureBetween("capture-normalisation-on", "Instinct A Quiet", 22.0)
         prefs().edit().putBoolean("loudness_normalization", false).commit()
     }
 
@@ -458,33 +458,21 @@ class InstinctUiTourTest {
         }
     }
 
-    private fun recordCapture(name: String) {
-        recordCaptureBetween(name, "Instinct A Quiet", "Instinct B Loud", 6_500, 7_500)
-    }
-
-    /** Plays [first] and then [second] while recording, so the handover between them is in the WAV. */
-    private fun recordCaptureBetween(
-        name: String,
-        first: String,
-        second: String,
-        firstMillis: Long,
-        secondMillis: Long
-    ) {
+    /**
+     * Records [first] playing on into the next song of the queue, so the handover between the two
+     * is in the WAV.
+     *
+     * Nothing touches the UI while the recording runs: on a loaded emulator a tap can block the
+     * test for a minute while the audio keeps going, which put the handover past the end of the
+     * file more than once. The queue advances by itself at the end of the first song.
+     */
+    private fun recordCaptureBetween(name: String, first: String, seconds: Double) {
         launchApp()
         device.wait(Until.hasObject(By.textContains(first)), 15_000)
         val file = File(ctx.cacheDir, "$name.wav")
         AudioCapture.start(file, 44100)
         tapText(first)
-        // The test waits for the recording to reach a length, not for the clock to pass: on this
-        // emulator a 6 second sleep can cover a minute of audio, and then the second track lands
-        // past the end of the capture and there is no handover in the file at all.
-        waitForCapture(firstMillis / 1000.0)
-        tapText(second)
-        // Where the handover sits in the recording, so the analysis looks there instead of at
-        // whatever loud moment the music happens to have.
-        val handover = AudioCapture.positionSeconds
-        lines.add("HANDOVER $name $handover")
-        waitForCapture(handover + secondMillis / 1000.0)
+        waitForCapture(seconds)
         AudioCapture.stop()
         record(
             "captured $name",
@@ -515,14 +503,10 @@ class InstinctUiTourTest {
             .putBoolean("loudness_normalization", false)
             .commit()
         Thread.sleep(1_000)
-        recordCaptureBetween(
-            "real-normalisation-off", "Instinct Real Quiet", "Instinct Real Loud", 8_000, 8_000
-        )
+        recordCaptureBetween("real-normalisation-off", "Instinct Real Quiet", 26.0)
         prefs().edit().putBoolean("loudness_normalization", true).commit()
         Thread.sleep(1_000)
-        recordCaptureBetween(
-            "real-normalisation-on", "Instinct Real Quiet", "Instinct Real Loud", 8_000, 8_000
-        )
+        recordCaptureBetween("real-normalisation-on", "Instinct Real Quiet", 26.0)
         prefs().edit().putBoolean("loudness_normalization", false).commit()
     }
 

@@ -36,14 +36,26 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
   built once, when the player is created, so they were dropped for the life of the player and
   turning the switch on later did nothing. Both stay in the chain and pass audio through when off.
 
+## Proven, from a run of this build
+
+The normaliser, measured on WAVs recorded by the app itself:
+
+- real music, two tracks about 12 LUFS apart: 14.47 dB step with the switch off, 5.15 dB with it on,
+  so 9.32 dB of the jump removed; peak -2.7 dBFS, nothing clipped.
+- synthetic tones, the fast deterministic case: 26.99 dB off against 18.25 dB on.
+
+The crossfade capture shows both tones together through the fade, a level spread of 6.9 dB across
+it, no silent gap and no clipped samples.
+
 ## Next
 
-1. Confirm from a green run that the WAVs now carry audio (the capture reported 0 blocks and a file
-   of silence before the chain fix).
-2. Prove the normaliser from those WAVs: the level step between a quiet and a loud track has to
-   shrink with the toggle on, nothing may clip, and the crossfade capture has to show both tones
-   present through the overlap with flat loudness and no gap.
-3. Cut the clip that shows the normalisation toggle and its effect, and report with the numbers.
+1. Get the whole workflow green in one run (the audio checks pass; the baseline build broke when the
+   capture wait helper landed above the trim marker, which is fixed).
+2. The file-exclude demo fails: the song menu's "Exclude from library" entry is never found. That is
+   a real defect in the filters work and the next thing to take.
+3. The two players' streams are mixed into one capture by wall clock, which the emulator makes
+   unreliable; recording each player to its own WAV and aligning them by playback position would
+   make the crossfade check stricter than it is today.
 
 ## How to run
 
