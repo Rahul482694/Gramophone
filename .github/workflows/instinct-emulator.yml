@@ -53,6 +53,10 @@ jobs:
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
+            adb pull /sdcard/tour-ui.mp4 out/ || true
+            adb pull /sdcard/tour-crossfade.mp4 out/ || true
+            adb pull /sdcard/tour-filter.mp4 out/ || true
+            ls -la out/*.mp4 || true
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
@@ -60,6 +64,20 @@ jobs:
             ls -la out/screens || true
             echo "===== crossfade log ====="
             cat out/logcat.txt
+
+      - name: Keep the clips small enough to watch in chat
+        if: always()
+        run: |
+          for f in out/*.mp4; do
+            [ -e "$f" ] || continue
+            size=$(stat -c%s "$f")
+            echo "$f is $size bytes"
+            if [ "$size" -gt 8000000 ]; then
+              ffmpeg -y -loglevel error -i "$f" -vf scale=480:-2 -c:v libx264 -crf 32 -preset veryfast -an "${f%.mp4}-small.mp4" && mv "${f%.mp4}-small.mp4" "$f"
+              echo "shrunk to $(stat -c%s "$f") bytes"
+            fi
+          done
+          ls -la out/*.mp4 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -128,8 +146,26 @@ jobs:
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
+            adb pull /sdcard/tour-ui.mp4 out/ || true
+            adb pull /sdcard/tour-crossfade.mp4 out/ || true
+            adb pull /sdcard/tour-filter.mp4 out/ || true
+            ls -la out/*.mp4 || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
+
+      - name: Keep the clips small enough to watch in chat
+        if: always()
+        run: |
+          for f in out/*.mp4; do
+            [ -e "$f" ] || continue
+            size=$(stat -c%s "$f")
+            echo "$f is $size bytes"
+            if [ "$size" -gt 8000000 ]; then
+              ffmpeg -y -loglevel error -i "$f" -vf scale=480:-2 -c:v libx264 -crf 32 -preset veryfast -an "${f%.mp4}-small.mp4" && mv "${f%.mp4}-small.mp4" "$f"
+              echo "shrunk to $(stat -c%s "$f") bytes"
+            fi
+          done
+          ls -la out/*.mp4 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
