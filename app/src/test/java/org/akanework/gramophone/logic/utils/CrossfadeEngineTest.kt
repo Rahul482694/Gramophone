@@ -114,9 +114,9 @@ class CrossfadeEngineTest {
         assertEquals("the fade must start exactly once", 1, starts)
         assertEquals("the fade must finish exactly once", 1, finishes)
         assertTrue("the fade must ramp while it runs", ramps > 100)
-        // The last ramp before Finish is essentially the end of the fade.
-        assertEquals(0f, lastPrimary, 0.01f)
-        assertEquals(1f, lastSecondary, 0.01f)
+        // The last ramp before Finish is one tick short of the end of the fade.
+        assertTrue("outgoing song must be nearly silent", lastPrimary <= 0.02f)
+        assertTrue("incoming song must be nearly full", lastSecondary >= 0.98f)
         assertFalse(engine.isFading)
     }
 
@@ -130,12 +130,13 @@ class CrossfadeEngineTest {
 
         engine.tick(now, fadeStart, duration, true, true, true, fade)
         assertTrue(engine.isFading)
-        while (engine.isFading && now < fadeStart + fade + 1_000) {
+        while (engine.isFading && now <= fade + 1_000) {
             now += 50
             if (engine.tick(now, duration - 1, duration, true, true, true, fade)
                 is CrossfadeEngine.Action.Finish
             ) {
-                elapsedWhenFinished = now - fadeStart
+                // the fade started at now = 0, so now is the elapsed fade time
+                elapsedWhenFinished = now
             }
         }
         assertEquals(fade, elapsedWhenFinished)
