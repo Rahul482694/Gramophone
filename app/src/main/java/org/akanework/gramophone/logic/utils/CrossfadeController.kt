@@ -173,6 +173,7 @@ class CrossfadeController(
         primary.setVolume(1f)
         mirroredItem = null
         mirrorCurrentItem()
+        Log.i(TAG, "crossfade finished")
     }
 
     private fun cancelFade() {
