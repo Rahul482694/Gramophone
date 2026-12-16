@@ -331,6 +331,7 @@ class InstinctUiTourTest {
             runCrossfadeDemo()
             runNormalisationDemo()
             runFilterDemo(toneAPath)
+            runRealMusicNormalisation()
         } finally {
             result.appendText(lines.joinToString("\n") + "\n")
         }
@@ -449,20 +450,87 @@ class InstinctUiTourTest {
     }
 
     private fun recordCapture(name: String) {
+        recordCaptureBetween(name, "Instinct A Quiet", "Instinct B Loud", 6_500, 7_500)
+    }
+
+    /** Plays [first] and then [second] while recording, so the handover between them is in the WAV. */
+    private fun recordCaptureBetween(
+        name: String,
+        first: String,
+        second: String,
+        firstMillis: Long,
+        secondMillis: Long
+    ) {
         launchApp()
-        device.wait(Until.hasObject(By.textContains("Instinct A Quiet")), 15_000)
+        device.wait(Until.hasObject(By.textContains(first)), 15_000)
         val file = File(ctx.cacheDir, "$name.wav")
         AudioCapture.start(file, 44100)
-        tapText("Instinct A Quiet")
-        Thread.sleep(6_500)
-        tapText("Instinct B Loud")
-        Thread.sleep(7_500)
+        tapText(first)
+        Thread.sleep(firstMillis)
+        tapText(second)
+        Thread.sleep(secondMillis)
         AudioCapture.stop()
         record(
             "captured $name",
             file.exists() && file.length() > 200_000,
             "${file.length()} bytes, ${AudioCapture.clippedSampleCount} clipped samples"
         )
+    }
+
+    /**
+     * The acceptance run, on real music instead of tones: two songs from his own library, one much
+     * quieter than the other, with the normaliser off and then on. The files come from his Drive
+     * music folder, encrypted in the repo and unlocked by the workflow, so a public fork never
+     * carries the music itself.
+     */
+    private fun runRealMusicNormalisation() {
+        val quiet = insertAsset("instinct-quiet.mp3", "Instinct Real Quiet")
+        val loud = insertAsset("instinct-loud.mp3", "Instinct Real Loud")
+        if (!quiet || !loud) {
+            record(
+                "real music fixtures available", false,
+                "assets/instinct-music is not unlocked in this build, skipped"
+            )
+            return
+        }
+        Thread.sleep(3_000)
+        prefs().edit()
+            .putBoolean("crossfade_enabled", false)
+            .putBoolean("loudness_normalization", false)
+            .commit()
+        Thread.sleep(1_000)
+        recordCaptureBetween(
+            "real-normalisation-off", "Instinct Real Quiet", "Instinct Real Loud", 8_000, 8_000
+        )
+        prefs().edit().putBoolean("loudness_normalization", true).commit()
+        Thread.sleep(1_000)
+        recordCaptureBetween(
+            "real-normalisation-on", "Instinct Real Quiet", "Instinct Real Loud", 8_000, 8_000
+        )
+        prefs().edit().putBoolean("loudness_normalization", false).commit()
+    }
+
+    /** Adds an audio file shipped with the test APK to the music library, through MediaStore. */
+    private fun insertAsset(asset: String, title: String): Boolean {
+        val bytes = try {
+            instr.context.assets.open("instinct-music/$asset").use { it.readBytes() }
+        } catch (e: Exception) {
+            return false
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, "$title.mp3")
+            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+            put(MediaStore.Audio.Media.TITLE, title)
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/InstinctTest")
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return false
+        ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        ctx.contentResolver.update(
+            uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null
+        )
+        return true
     }
 
     /**

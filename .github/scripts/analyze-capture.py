@@ -2,9 +2,12 @@
 """Measures the audio the app actually played, recorded by the debug audio tap.
 
 Usage:
-  analyze-capture.py normalisation OFF.wav ON.wav
+  analyze-capture.py normalisation OFF.wav ON.wav [WINDOW]
       Reports the level step at the handover between a quiet and a loud track, with the
       sound normaliser off and on. The step has to shrink when it is on.
+      WINDOW, if given as START:END in seconds, restricts the search to that stretch of the
+      recording, for real music where a musical change of its own could otherwise be picked
+      up as the step.
 
   analyze-capture.py crossfade CAPTURE.wav
       Reports, for a crossfade: whether both tones are present during the overlap, how flat
@@ -58,33 +61,45 @@ def band_energy(data, rate, freq, width=25.0):
     return float(spectrum[mask].max())
 
 
-def biggest_step(data, rate):
+def biggest_step(data, rate, window=None):
+    """The largest rise over one second, optionally only inside START:END seconds."""
     env, seconds_per_step = envelope(data, rate)
     if len(env) < 40:
         return None
     one_second = max(1, int(1.0 / seconds_per_step))
     steps = []
     for i in range(len(env) - one_second):
+        at = i * seconds_per_step
+        if window is not None and not (window[0] <= at <= window[1]):
+            continue
         before = env[i]
         after = env[i + one_second]
         if before > 1e-4 and after > 1e-4:
-            steps.append((db(after) - db(before), i, before, after))
+            steps.append((db(after) - db(before), at, before, after))
     if not steps:
         return None
-    step, index, before, after = max(steps, key=lambda s: s[0])
-    return step, db(before), db(after), index * seconds_per_step
+    steps.sort(key=lambda s: s[0], reverse=True)
+    step, at, before, after = steps[0]
+    return step, db(before), db(after), at, steps[:3]
 
 
-def mode_normalisation(off_path, on_path):
+def parse_window(text):
+    if not text:
+        return None
+    start, _, end = text.partition(":")
+    return float(start or 0), float(end or 1e9)
+
+
+def mode_normalisation(off_path, on_path, window=None):
     ok = True
     results = {}
     for name, path in (("off", off_path), ("on", on_path)):
         data, rate = load(path)
-        found = biggest_step(data, rate)
+        found = biggest_step(data, rate, window)
         if found is None:
             print(f"{name}: no usable audio in {path}")
             return 1
-        step, before, after, at = found
+        step, before, after, at, top = found
         peak = float(np.abs(data).max())
         clipped = int((np.abs(data) > 0.999).sum())
         results[name] = step
@@ -93,6 +108,9 @@ def mode_normalisation(off_path, on_path):
             f"({before:6.1f} dBFS -> {after:6.1f} dBFS), peak {db(peak):5.1f} dBFS, "
             f"{clipped} clipped samples"
         )
+        others = ", ".join(f"{s[0]:.1f} dB at {s[1]:.1f}s" for s in top[1:])
+        if others:
+            print(f"     next biggest steps: {others}")
     improvement = results["off"] - results["on"]
     print(f"step reduced by {improvement:.2f} dB with normalisation on")
     if improvement < 3.0:
@@ -144,7 +162,8 @@ def main():
         return 2
     mode = sys.argv[1]
     if mode == "normalisation" and len(sys.argv) >= 4:
-        return mode_normalisation(sys.argv[2], sys.argv[3])
+        window = parse_window(sys.argv[4] if len(sys.argv) > 4 else "")
+        return mode_normalisation(sys.argv[2], sys.argv[3], window)
     if mode == "crossfade":
         return mode_crossfade(sys.argv[2])
     print(__doc__)

@@ -24,6 +24,22 @@ jobs:
       - name: Set release type
         run: echo releaseType=CI > package.properties
 
+      - name: Unlock the real music fixtures
+        env:
+          FIXTURE_KEY: ${{ secrets.INSTINCT_MUSIC_KEY }}
+        run: |
+          mkdir -p app/src/androidTest/assets/instinct-music
+          if [ -z "$FIXTURE_KEY" ]; then
+            echo "no fixture key in this repo, the real music demo will skip"
+            exit 0
+          fi
+          for n in quiet loud; do
+            printf '%s' "$FIXTURE_KEY" | openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass stdin \
+              -in app/src/androidTest/assets/instinct-music/instinct-$n.mp3.enc \
+              -out app/src/androidTest/assets/instinct-music/instinct-$n.mp3
+          done
+          ls -la app/src/androidTest/assets/instinct-music/
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -60,7 +76,7 @@ jobs:
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true; done
+            for w in crossfade-capture capture-normalisation-off capture-normalisation-on real-normalisation-off real-normalisation-on; do adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true; done
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
@@ -92,6 +108,11 @@ jobs:
           /tmp/py/bin/python .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt
           if [ ! -f out/capture-normalisation-off.wav ] || [ ! -f out/capture-normalisation-on.wav ]; then echo "the normalisation captures were not pulled"; exit 1; fi
           /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt
+          if [ -f out/real-normalisation-off.wav ] && [ -f out/real-normalisation-on.wav ]; then
+            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav 4:13 | tee out/real-normalisation-analysis.txt
+          else
+            echo "no real music captures: the fixtures were not unlocked in this build"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

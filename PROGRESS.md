@@ -18,7 +18,8 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
 - **Loudness normaliser.** `LoudnessNormalizer` and `LoudnessNormalizerAudioProcessor`: a live RMS
   measure (300 ms window) driving a smoothed gain (150 ms attack, 2 s release, +6 dB / -12 dB
   limits), its own "Sound normalisation" row in Audio settings, off by default, separate from
-  ReplayGain and placed after it in the chain.
+  ReplayGain and placed after it in the chain. The gain walks towards the measured target frame by
+  frame, so there is no step at a window boundary. Unit tests in `LoudnessNormalizerTest`.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, writing wall clock marks so the screen
   recording can be cut into short clips. A baseline job runs the same tour on unmodified upstream
@@ -30,9 +31,14 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
    companion object the screen tour needs) and on the WAV pull loop (a multi line `for` in a script
    where every line is its own shell).
 2. Prove the normaliser from the captured WAVs: the level step between a quiet and a loud track has
-   to shrink with the toggle on, and the capture must not clip.
+   to shrink with the toggle on, and the capture must not clip. Two WAVs are recorded per case, with
+   the toggle off and on, and `analyze-capture.py normalisation` fails the run when the step does not
+   shrink by at least 3 dB.
 3. Acceptance run on real music from his Drive music folder; synthetic tones stay for the fast
-   deterministic cases only.
+   deterministic cases only. Two excerpts (Little Joe - The Spaniels, -22 LUFS, and I Wonder Why -
+   Dion & The Belmonts, -11 LUFS) are committed AES-encrypted under
+   `app/src/androidTest/assets/instinct-music/` and unlocked by the workflow from the
+   `INSTINCT_MUSIC_KEY` repo secret, so the public fork carries no music.
 
 ## How to run
 

@@ -68,10 +68,15 @@ object LoudnessNormalizer {
 /**
  * Applies [LoudnessNormalizer]. Sits after ReplayGain in the audio chain, handles 16-bit and float
  * PCM, and disables itself when the feature is off or the encoding is something else.
+ *
+ * The measurement updates once per [LoudnessNormalizer.WINDOW_MS] window; the gain then walks
+ * towards the level that measurement asks for, frame by frame, so there is no step at a window
+ * boundary and no zipper noise.
  */
 class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
 
     private var gain = 1f
+    private var wanted = 1f
     private var windowSum = 0.0
     private var windowFrames = 0
     private var windowFrameTarget = 1
@@ -94,6 +99,7 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
         releaseCoefficient = (1.0 - exp(-1.0 / (LoudnessNormalizer.RELEASE_MS / 1000.0 * sampleRate))).toFloat()
         windowFrameTarget = max(1, (LoudnessNormalizer.WINDOW_MS / 1000.0 * sampleRate).toInt())
         gain = 1f
+        wanted = 1f
         windowSum = 0.0
         windowFrames = 0
         return inputAudioFormat
@@ -118,15 +124,16 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
             windowFrames++
             if (windowFrames >= windowFrameTarget) {
                 val rms = sqrt(windowSum / windowFrames).toFloat()
+                // Silence holds the gain where it is: it is not a reason to boost.
                 if (rms > 1e-4f) {
-                    val wanted = (LoudnessNormalizer.TARGET_RMS / rms)
+                    wanted = (LoudnessNormalizer.TARGET_RMS / rms)
                         .coerceIn(LoudnessNormalizer.MAX_CUT, LoudnessNormalizer.MAX_BOOST)
-                    val coefficient = if (wanted < gain) attackCoefficient else releaseCoefficient
-                    gain += (wanted - gain) * coefficient
                 }
                 windowSum = 0.0
                 windowFrames = 0
             }
+            val coefficient = if (wanted < gain) attackCoefficient else releaseCoefficient
+            gain += (wanted - gain) * coefficient
             for (channel in 0 until channels) {
                 val value = (values[channel] * gain).coerceIn(-1f, 1f)
                 if (isFloat) output.putFloat(value) else output.putShort((value * 32767f).toInt().toShort())
@@ -137,6 +144,7 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
 
     override fun onReset() {
         gain = 1f
+        wanted = 1f
         windowSum = 0.0
         windowFrames = 0
     }
