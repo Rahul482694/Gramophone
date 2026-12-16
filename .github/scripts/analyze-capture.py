@@ -154,38 +154,55 @@ def mode_normalisation(off_path, on_path, window=None, at=None):
 
 
 def mode_crossfade(path):
+    """Both tracks present through the overlap, the summed level flat, no gap, nothing clipped."""
     data, rate = load(path)
     env, seconds_per_step = envelope(data, rate)
-    if len(env) < 20:
+    if len(env) < 40:
         print(f"FAIL: {path} is too short to analyse")
         return 1
+
+    # Walk the recording and find the moment where both tones are in it: the crossfade overlap.
+    # The summed loudness of an equal power fade is flat, so the loudest moment is not the overlap
+    # and cannot be used to find it.
+    step = max(1, int(0.1 * rate))
+    best = None
+    for start in range(0, max(0, len(data) - step), step):
+        segment = data[start:start + step]
+        if len(segment) < step:
+            break
+        low = band_energy(segment, rate, 220.0)
+        high = band_energy(segment, rate, 330.0)
+        both = min(low, high)
+        if best is None or both > best[0]:
+            best = (both, start / rate, low, high)
+    both, at, low, high = best
+    balance = both / max(low, high, 1e-9)
+    print(f"both tones together at {at:.1f}s, 220 Hz {low:.0f} against 330 Hz {high:.0f}, balance {balance:.2f}")
+
+    # Flatness and gap across the fade: two seconds either side of the overlap.
+    inside = env[max(0, int((at - 2.0) / seconds_per_step)):int((at + 2.0) / seconds_per_step)]
+    if len(inside) < 4:
+        print("FAIL: no fade to measure around the overlap")
+        return 1
+    loudest = db(float(inside.max()))
+    quietest = db(float(inside.min()))
+    print(f"level through the fade: {quietest:.1f} to {loudest:.1f} dBFS, spread {loudest - quietest:.1f} dB")
+
     clipped = int((np.abs(data) > 0.999).sum())
-    loudest = db(float(env.max()))
-    quietest = db(float(np.percentile(env, 10)))
-    # The overlap is the loudest stretch: where the two tones are both audible.
-    loud_index = int(np.argmax(env))
-    half = max(1, int(1.5 / seconds_per_step))
-    window = data[
-        max(0, loud_index - half) * int(rate * seconds_per_step):
-        min(len(env), loud_index + half) * int(rate * seconds_per_step)
-    ]
-    low = band_energy(window, rate, 220.0)
-    high = band_energy(window, rate, 330.0)
-    balance = min(low, high) / max(low, high, 1e-9)
-    print(f"loudest moment at {loud_index * seconds_per_step:.1f}s, {loudest:.1f} dBFS")
-    print(f"quietest tenth {quietest:.1f} dBFS, spread {loudest - quietest:.1f} dB")
-    print(f"tone 220 Hz energy {low:.1f}, tone 330 Hz energy {high:.1f}, balance {balance:.2f}")
-    print(f"clipped samples: {clipped}")
+    print(f"clipped samples: {clipped}, peak {db(float(np.abs(data).max())):.1f} dBFS")
 
     ok = True
     if balance < 0.15:
-        print("FAIL: only one tone is audible at the loudest moment, so no overlap was captured")
+        print("FAIL: only one tone is audible at the overlap, so the two tracks never played together")
         ok = False
     if clipped > 0:
         print("FAIL: the output clipped")
         ok = False
-    if loudest < -40:
-        print("FAIL: the capture is nearly silent")
+    if quietest < -45:
+        print(f"FAIL: the level dropped to {quietest:.1f} dBFS in the fade, which is a gap")
+        ok = False
+    if loudest - quietest > 9:
+        print("FAIL: the summed loudness is not flat through the fade")
         ok = False
     return 0 if ok else 1
 
