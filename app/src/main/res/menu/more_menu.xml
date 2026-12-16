@@ -28,4 +28,8 @@
     <item
         android:id="@+id/share"
         android:title="@string/share" />
+    <item
+        android:id="@+id/exclude"
+        android:title="@string/exclude_from_library"
+        android:visible="false" />
 </menu>

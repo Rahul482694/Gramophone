@@ -55,7 +55,9 @@ class BlacklistFolderAdapter(
                 activity.gramophoneApplication.reader.foldersFlow).combine(if (isWhitelist)
                 activity.gramophoneApplication.whiteListSetFlow else activity.gramophoneApplication
                     .blackListSetFlow) { newFolderArray, newFolderFilter ->
-                val sortedFolderArray = newFolderArray.sorted()
+                // Entries added by hand (a single excluded file, for example) are not part of the
+                // scanned folders, so they are merged in here to keep them visible and undoable.
+                val sortedFolderArray = (newFolderArray + newFolderFilter).distinct().sorted()
                 val oldFolderArray = folderArray?.toList()
                 val oldFolderFilter = folderFilter?.toSet()
                 val diff = if (oldFolderArray != null && oldFolderFilter != null)

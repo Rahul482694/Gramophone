@@ -238,6 +238,8 @@ class SongAdapter(
 
     override fun onMenu(item: MediaItem, popupMenu: PopupMenu) {
         popupMenu.inflate(R.menu.more_menu)
+        // Only songs can be excluded, so the entry stays hidden in the menus of other adapters.
+        popupMenu.menu.findItem(R.id.exclude)?.isVisible = true
 
         popupMenu.setOnMenuItemClickListener { it1 ->
             when (it1.itemId) {
@@ -304,6 +306,31 @@ class SongAdapter(
                                     .show()
                             }
                         }
+                    }
+                    true
+                }
+
+                R.id.exclude -> {
+                    val path = item.getFile()?.absolutePath
+                    if (path == null) {
+                        Toast.makeText(
+                            context,
+                            R.string.exclude_from_library_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        val current = prefs.getStringSet("folderFilter", setOf()) ?: setOf()
+                        val updated = HashSet(current)
+                        updated.add(path)
+                        prefs.edit().putStringSet("folderFilter", updated).apply()
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.excluded_from_library,
+                                item.mediaMetadata.title
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                     true
                 }
