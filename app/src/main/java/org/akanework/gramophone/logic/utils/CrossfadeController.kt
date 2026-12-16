@@ -19,7 +19,6 @@ package org.akanework.gramophone.logic.utils
 
 import android.content.SharedPreferences
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
@@ -54,26 +53,6 @@ class CrossfadeController(
 
     private val engine = CrossfadeEngine()
     private val handler = Handler(Looper.getMainLooper())
-
-    /**
-     * The second player is built here, not on the main thread. Building an ExoPlayer and preparing
-     * a media item reads from disk, which stalls the UI when a settings toggle starts it (the debug
-     * build's StrictMode calls that out, and on a slow device it is a visible freeze). The player
-     * takes this thread as its application looper, so calls into it from the main thread are queued
-     * instead of blocking.
-     */
-    private var buildThread: HandlerThread? = null
-    private var buildHandler: Handler? = null
-    private var buildRequested = false
-
-    /** The thread the second player is built on, restarted if a previous one was stopped. */
-    private fun buildHandler(): Handler {
-        val thread = buildThread
-        if (thread != null && thread.isAlive) return buildHandler!!
-        val fresh = HandlerThread("crossfade-build").apply { start() }
-        buildThread = fresh
-        return Handler(fresh.looper).also { buildHandler = it }
-    }
 
     private var secondary: ExoPlayer? = null
     private var mirroredItem: MediaItem? = null
@@ -124,9 +103,6 @@ class CrossfadeController(
             it.setVolume(1f)
         }
         releaseSecondary()
-        buildThread?.quitSafely()
-        buildThread = null
-        buildHandler = null
     }
 
     fun reloadPrefs() {
@@ -230,30 +206,24 @@ class CrossfadeController(
         mirroredItem = item
     }
 
-    /** The second player, or null while it is still being built off the main thread. */
+    /**
+     * The second player, built on first use.
+     *
+     * It has to be built on the thread that calls it, because an ExoPlayer only accepts calls from
+     * the looper it was created on. Every call here comes from the main thread (the ticker and the
+     * player listeners), so it is built here too; its playback thread is the service's existing
+     * one, so the audio work still happens off the main thread.
+     */
     private fun secondaryPlayer(): ExoPlayer? {
         secondary?.let { return it }
-        if (!buildRequested) {
-            buildRequested = true
-            buildHandler().post {
-                val built = try {
-                    createSecondary()
-                } catch (e: RuntimeException) {
-                    Log.e(TAG, "could not build the fade player", e)
-                    null
-                }
-                handler.post {
-                    buildRequested = false
-                    if (built != null && secondary == null) {
-                        secondary = built
-                        mirrorCurrentItem()
-                    } else if (built != null) {
-                        built.release()
-                    }
-                }
-            }
+        val built = try {
+            createSecondary()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "could not build the fade player", e)
+            return null
         }
-        return null
+        secondary = built
+        return built
     }
 
     private fun releaseSecondary() {
