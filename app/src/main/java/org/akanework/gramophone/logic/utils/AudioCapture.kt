@@ -99,6 +99,10 @@ object AudioCapture {
     val blockCount: Long
         get() = synchronized(lock) { submittedBlocks }
 
+    /** How far into the recording the capture has got, in seconds. */
+    val positionSeconds: Double
+        get() = synchronized(lock) { highWater / sampleRate.toDouble() }
+
     /**
      * Called from the audio thread with the PCM a player is about to render. [format] describes the
      * bytes: 16-bit integer or 32-bit float, any channel count. Everything is mixed down to mono.
@@ -115,7 +119,11 @@ object AudioCapture {
             // clock instead let a player that renders in bursts pile blocks on top of each other,
             // which summed past full scale and clipped.
             val offset = cursors.getOrPut(source) {
-                ((nowMillis - startMillis) * sampleRate / 1000L).toInt().coerceAtLeast(0)
+                val byClock = ((nowMillis - startMillis) * sampleRate / 1000L).toInt()
+                // A stream never starts far behind what has already been written: on a loaded
+                // emulator the audio thread can be starved for seconds at a time, and a start
+                // placed by that stretched clock would leave a minute of silence in the file.
+                byClock.coerceIn(0, highWater + 2 * sampleRate)
             }
             if (offset < 0) return
             val needed = offset + mono.size
