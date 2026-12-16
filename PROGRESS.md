@@ -36,13 +36,18 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
   built once, when the player is created, so they were dropped for the life of the player and
   turning the switch on later did nothing. Both stay in the chain and pass audio through when off.
 
-## Proven, from a run of this build
+## Proven, from a green run of this build (cc527ea8)
+
+`Instinct Emulator Tests` passes end to end: the fork job records the audio and measures it, the
+baseline job runs the same screen tour on unmodified upstream, and the screenshots compare clean.
+27 checks pass in the tour. The only failures left are the three from the file exclude demo, which
+is a separate defect (see Next).
 
 The normaliser, measured on WAVs recorded by the app itself:
 
-- real music, two tracks about 12 LUFS apart: 14.47 dB step with the switch off, 5.15 dB with it on,
-  so 9.32 dB of the jump removed; peak -2.7 dBFS, nothing clipped.
-- synthetic tones, the fast deterministic case: 26.99 dB off against 18.25 dB on.
+- real music, two tracks about 12 LUFS apart: 14.50 dB step with the switch off, 5.05 dB with it on,
+  so 9.44 dB of the jump removed; peak -2.7 dBFS, nothing clipped.
+- synthetic tones, the fast deterministic case: 27.03 dB off against 18.30 dB on, 8.73 dB removed.
 
 The crossfade capture shows the first track, then the second, with the level within 6.6 dB across
 the handover, no silent gap and no clipped samples. It does not yet prove how equal the two tracks
