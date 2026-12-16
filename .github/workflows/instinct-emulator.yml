@@ -49,28 +49,30 @@ jobs:
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
             adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
-            mkdir -p out
+            nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &
+            adb shell date +%s | sed 's/$/000/' > out-recording-start.txt
+            sleep 2
+            adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
+            adb shell pkill -INT screenrecord || true
+            sleep 5
+            adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             adb root || true
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do
-              adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true
-            done
-            ls -la out/*.mp4 || true
+            for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true; done
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
-            echo "===== screenshots ====="
-            ls -la out/screens || true
+            echo "===== pulled files ====="
+            ls -la out out/screens || true
             echo "===== crossfade log ====="
-            cat out/logcat.txt
+            cat out/logcat.txt || true
 
       - name: Cut short clips out of the recording
         if: always()
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          ls -la out/ || true
           if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
             python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
             rm -f out/tour.mp4
@@ -78,26 +80,18 @@ jobs:
             echo "no recording to cut"
           fi
           ls -la out/*.mp4 || true
-          pip install --quiet numpy || true
-          if [ -f out/crossfade-capture.wav ]; then
-            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
-          fi
-          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
-            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
-          fi
-          cat out/*-analysis.txt || true
 
-      - name: Measure the recorded audio
+      - name: Measure the captured audio
         if: always()
         run: |
-          pip install --quiet numpy || true
-          if [ -f out/crossfade-capture.wav ]; then
-            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
-          fi
-          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
-            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
-          fi
-          cat out/*-analysis.txt || true
+          set -o pipefail
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install --quiet numpy
+          ls -la out/*.wav || true
+          if [ ! -f out/crossfade-capture.wav ]; then echo "the crossfade capture was not pulled"; exit 1; fi
+          /tmp/py/bin/python .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt
+          if [ ! -f out/capture-normalisation-off.wav ] || [ ! -f out/capture-normalisation-on.wav ]; then echo "the normalisation captures were not pulled"; exit 1; fi
+          /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -106,7 +100,7 @@ jobs:
           path: out
           if-no-files-found: warn
 
-  # Unmodified upstream beta, with only the tour added, so the two can be compared.
+  # Unmodified upstream beta, with only the screen tour added, so the two can be compared.
   baseline:
     runs-on: ubuntu-latest
     steps:
@@ -163,48 +157,13 @@ jobs:
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
             adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
-            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
-            mkdir -p out
             adb root || true
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            ls -la out/*.mp4 || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
-
-      - name: Cut short clips out of the recording
-        if: always()
-        run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          ls -la out/ || true
-          if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
-            python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
-            rm -f out/tour.mp4
-          else
-            echo "no recording to cut"
-          fi
-          ls -la out/*.mp4 || true
-          pip install --quiet numpy || true
-          if [ -f out/crossfade-capture.wav ]; then
-            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
-          fi
-          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
-            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
-          fi
-          cat out/*-analysis.txt || true
-
-      - name: Measure the recorded audio
-        if: always()
-        run: |
-          pip install --quiet numpy || true
-          if [ -f out/crossfade-capture.wav ]; then
-            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
-          fi
-          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
-            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
-          fi
-          cat out/*-analysis.txt || true
+            ls -la out/screens || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -233,8 +192,9 @@ jobs:
 
       - name: Compare screenshots
         run: |
-          pip install --quiet pillow numpy
-          python3 .github/scripts/compare-screens.py baseline/screens fork/screens diff | tee comparison.txt
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install --quiet pillow numpy
+          /tmp/py/bin/python .github/scripts/compare-screens.py baseline/screens fork/screens diff | tee comparison.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
