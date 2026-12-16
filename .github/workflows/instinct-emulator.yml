@@ -56,6 +56,14 @@ jobs:
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
             ls -la out/*.mp4 || true
+          pip install --quiet numpy || true
+          if [ -f out/crossfade-capture.wav ]; then
+            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
+          fi
+          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
+            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
+          fi
+          cat out/*-analysis.txt || true
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
@@ -76,6 +84,14 @@ jobs:
             echo "no recording to cut"
           fi
           ls -la out/*.mp4 || true
+          pip install --quiet numpy || true
+          if [ -f out/crossfade-capture.wav ]; then
+            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
+          fi
+          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
+            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
+          fi
+          cat out/*-analysis.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -147,6 +163,14 @@ jobs:
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
             ls -la out/*.mp4 || true
+          pip install --quiet numpy || true
+          if [ -f out/crossfade-capture.wav ]; then
+            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
+          fi
+          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
+            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
+          fi
+          cat out/*-analysis.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
 
@@ -162,6 +186,14 @@ jobs:
             echo "no recording to cut"
           fi
           ls -la out/*.mp4 || true
+          pip install --quiet numpy || true
+          if [ -f out/crossfade-capture.wav ]; then
+            python3 .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || true
+          fi
+          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
+            python3 .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || true
+          fi
+          cat out/*-analysis.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

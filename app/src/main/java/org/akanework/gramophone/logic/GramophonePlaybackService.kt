@@ -125,6 +125,7 @@ import org.akanework.gramophone.logic.utils.CircularShuffleOrder
 import org.akanework.gramophone.logic.utils.CrossfadeController
 import org.akanework.gramophone.logic.utils.Flags
 import org.akanework.gramophone.logic.utils.LastPlayedManager
+import org.akanework.gramophone.logic.utils.LoudnessNormalizer
 import org.akanework.gramophone.logic.utils.LrcUtils.LrcParserOptions
 import org.akanework.gramophone.logic.utils.LrcUtils.extractAndParseLyrics
 import org.akanework.gramophone.logic.utils.LrcUtils.loadAndParseLyricsFile
@@ -959,6 +960,13 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         if (key == null || key == "notification_lyrics" || key == "status_bar_lyrics") {
             scheduleSendingLyrics(false)
             endedWorkaroundPlayer?.updateLyricNow()
+        }
+        if (key == null || key == LoudnessNormalizer.KEY_ENABLED) {
+            val wanted = prefs.getBoolean(LoudnessNormalizer.KEY_ENABLED, false)
+            if (wanted != LoudnessNormalizer.enabled) {
+                LoudnessNormalizer.enabled = wanted
+                restart = true
+            }
         }
         if (key == null || key == "rg_mode") {
             rgMode = prefs.getStringStrict("rg_mode", "0")!!.toInt()

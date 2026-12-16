@@ -20,6 +20,26 @@
 
     <PreferenceCategory
         android:layout="@layout/preference_category_md"
+        android:title="@string/settings_loudness">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="loudness_normalization"
+            android:layout="@layout/preference_switch"
+            android:summary="@string/settings_loudness_summary"
+            android:title="@string/settings_loudness"
+            android:widgetLayout="@layout/preference_switch_widget"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:icon="@drawable/ic_info"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_loudness_desc" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:layout="@layout/preference_category_md"
         android:title="@string/settings_crossfade">
 
         <SwitchPreferenceCompat

@@ -283,6 +283,12 @@
     <string name="settings_category_basic_info">Basic info</string>
     <!-- Settings category label for misc -->
     <string name="settings_category_misc">Misc</string>
+    <!-- Settings category and switch for live loudness normalisation -->
+    <string name="settings_loudness">Sound normalisation</string>
+    <!-- Subtext of the sound normalisation switch -->
+    <string name="settings_loudness_summary">Even out the level between quiet and loud songs</string>
+    <!-- Explanation shown under the sound normalisation switch -->
+    <string name="settings_loudness_desc">Measures the level while playing and adjusts it slowly, so a quiet song is not followed by one that is far louder. It works on files without ReplayGain tags too. It never boosts more than 6 dB or cuts more than 12 dB.</string>
     <!-- Settings category and switch for crossfade playback -->
     <string name="settings_crossfade">Crossfade</string>
     <!-- Subtext of the crossfade switch -->

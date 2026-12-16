@@ -154,6 +154,17 @@ class InstinctUiTourTest {
 
     private fun prefs() = PreferenceManager.getDefaultSharedPreferences(ctx)
 
+    private fun currentSongCount(timeoutMs: Long = 30_000): Int {
+        val app = ctx.applicationContext as GramophoneApplication
+        return runCatching {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(timeoutMs) {
+                    app.reader.songListFlow.first { it != null }!!.size
+                }
+            }
+        }.getOrElse { -1 }
+    }
+
     private fun songCount(wanted: Int, timeoutMs: Long = 30_000): Int {
         val app = ctx.applicationContext as GramophoneApplication
         return runCatching {
@@ -167,7 +178,7 @@ class InstinctUiTourTest {
 
     // ---------------------------------------------------------------- test tones
 
-    private fun wavBytes(freq: Double, seconds: Int, bpm: Int): ByteArray {
+    private fun wavBytes(freq: Double, seconds: Int, bpm: Int, amplitude: Double = 0.6): ByteArray {
         val sampleRate = 44100
         val samples = sampleRate * seconds
         val pcm = ByteArray(samples * 2)
@@ -175,7 +186,7 @@ class InstinctUiTourTest {
         for (i in 0 until samples) {
             val t = i.toDouble() / sampleRate
             val envelope = 1.0 - ((t % beat) / beat) * 0.6
-            val value = (sin(2 * PI * freq * t) * envelope * 0.6 * 32767.0).toInt()
+            val value = (sin(2 * PI * freq * t) * envelope * amplitude * 32767.0).toInt()
             pcm[i * 2] = (value and 0xFF).toByte()
             pcm[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
         }
@@ -209,8 +220,8 @@ class InstinctUiTourTest {
     }
 
     /** Adds a test tone to the music library through MediaStore and returns its file path. */
-    private fun writeTone(name: String, freq: Double, seconds: Int, bpm: Int): String {
-        val bytes = wavBytes(freq, seconds, bpm)
+    private fun writeTone(name: String, freq: Double, seconds: Int, bpm: Int, amplitude: Double = 0.6): String {
+        val bytes = wavBytes(freq, seconds, bpm, amplitude)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.wav")
@@ -302,6 +313,7 @@ class InstinctUiTourTest {
         try {
             val toneAPath = prepareLibrary()
             runCrossfadeDemo()
+            runNormalisationDemo()
             runFilterDemo(toneAPath)
         } finally {
             result.appendText(lines.joinToString("\n") + "\n")
@@ -383,14 +395,50 @@ class InstinctUiTourTest {
     }
 
     /**
+     * Proves the sound normaliser with the audio itself: a quiet tone followed by a loud one, with
+     * the toggle off and then on. The two recordings are analysed afterwards and the level step at
+     * the handover has to shrink.
+     */
+    private fun runNormalisationDemo() {
+        existingTone("Instinct A Quiet") ?: writeTone("Instinct A Quiet", 220.0, 6, 120, 0.04)
+        existingTone("Instinct B Loud") ?: writeTone("Instinct B Loud", 330.0, 6, 128, 0.9)
+        Thread.sleep(2_000)
+        prefs().edit()
+            .putBoolean("crossfade_enabled", false)
+            .putBoolean("loudness_normalization", false)
+            .commit()
+        Thread.sleep(1_000)
+        recordCapture("capture-normalisation-off")
+        prefs().edit().putBoolean("loudness_normalization", true).commit()
+        Thread.sleep(1_500)
+        recordCapture("capture-normalisation-on")
+        prefs().edit().putBoolean("loudness_normalization", false).commit()
+    }
+
+    private fun recordCapture(name: String) {
+        launchApp()
+        device.wait(Until.hasObject(By.textContains("Instinct A Quiet")), 15_000)
+        val file = File(ctx.cacheDir, "$name.wav")
+        AudioCapture.start(file, 44100)
+        tapText("Instinct A Quiet")
+        Thread.sleep(13_000)
+        AudioCapture.stop()
+        record(
+            "captured $name",
+            file.exists() && file.length() > 200_000,
+            "${file.length()} bytes, ${AudioCapture.clippedSampleCount} clipped samples"
+        )
+    }
+
+    /**
      * Shows the file filter through its own UI: exclude one song from the song menu, watch it leave
      * the library, then untick it in the excluded list and watch it come back.
      */
     private fun runFilterDemo(toneAPath: String) {
         launchApp()
         tapText("Songs", 5_000)
-        val before = songCount(2)
-        record("library loaded", before == 2, "songs: $before")
+        val before = currentSongCount()
+        record("library loaded", before > 0, "songs: $before")
 
         mark("filter-start")
         // Long press the song, then use the new menu entry.
@@ -403,12 +451,12 @@ class InstinctUiTourTest {
         } else {
             record("found the song to exclude", false)
         }
-        val afterExclude = songCount(1)
+        val afterExclude = songCount(before - 1)
         Thread.sleep(1_500)
         shot("library-with-file-excluded")
         record(
-            "excluded file left the library", afterExclude == 1,
-            "songs: $afterExclude"
+            "excluded file left the library", afterExclude == before - 1,
+            "songs: $afterExclude, before: $before"
         )
 
         // Undo it from the excluded list, which is where he would look for it.
@@ -427,9 +475,9 @@ class InstinctUiTourTest {
         Thread.sleep(500)
         launchApp()
         tapText("Songs", 5_000)
-        val restored = songCount(2)
+        val restored = songCount(before)
         shot("library-after-undo")
-        record("unticking brought the song back", restored == 2, "songs: $restored")
+        record("unticking brought the song back", restored == before, "songs: $restored")
         mark("filter-end")
     }
 
