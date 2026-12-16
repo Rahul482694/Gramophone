@@ -89,10 +89,10 @@ class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {
         ) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        val sampleRate = inputAudioFormat.sampleRate.toFloat()
-        attackCoefficient = 1f - exp(-1f / (LoudnessNormalizer.ATTACK_MS / 1000f * sampleRate))
-        releaseCoefficient = 1f - exp(-1f / (LoudnessNormalizer.RELEASE_MS / 1000f * sampleRate))
-        windowFrameTarget = max(1, (LoudnessNormalizer.WINDOW_MS / 1000f * sampleRate).toInt())
+        val sampleRate = inputAudioFormat.sampleRate.toDouble()
+        attackCoefficient = (1.0 - exp(-1.0 / (LoudnessNormalizer.ATTACK_MS / 1000.0 * sampleRate))).toFloat()
+        releaseCoefficient = (1.0 - exp(-1.0 / (LoudnessNormalizer.RELEASE_MS / 1000.0 * sampleRate))).toFloat()
+        windowFrameTarget = max(1, (LoudnessNormalizer.WINDOW_MS / 1000.0 * sampleRate).toInt())
         gain = 1f
         windowSum = 0.0
         windowFrames = 0
