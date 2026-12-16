@@ -101,6 +101,17 @@ class BeatDetectorTest {
     }
 
     @Test
+    fun aLoudBassLineDoesNotHideTheBeat() {
+        // Real music is not a bare click track: a loud steady bass must not stop the detector
+        // from finding the beat, which is why the onset signal comes from the spectrum.
+        val clicks = clickTrack(120.0, 20.0)
+        val mixed = FloatArray(clicks.size) { i ->
+            clicks[i] * 0.3f + (0.5 * sin(2 * PI * 55.0 * i / sampleRate)).toFloat()
+        }
+        assertBpm(120.0, 1.0, BeatDetector.detect(mixed, sampleRate))
+    }
+
+    @Test
     fun silenceGivesNoGrid() {
         assertNull(BeatDetector.detect(FloatArray(sampleRate * 5), sampleRate))
     }

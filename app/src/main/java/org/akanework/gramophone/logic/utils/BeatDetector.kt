@@ -17,37 +17,44 @@
 
 package org.akanework.gramophone.logic.utils
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Finds the tempo and the beat positions of a piece of audio, which is the part of beat mixing
- * that has to happen before anything can be lined up.
+ * Finds the tempo and the beat positions of a piece of audio, which is what beat mixing has to know
+ * before anything can be lined up.
  *
  * How it works, and why it is not magic:
- * 1. The signal is cut into short frames and the energy of each frame is measured.
- * 2. The onset strength is the positive change of that energy: a drum hit or a plucked note makes
- *    it jump, a held note does not.
- * 3. That onset signal is autocorrelated over the lags that correspond to 60-200 BPM. A track with
- *    a steady beat repeats itself at its beat period, so the autocorrelation peaks there.
- * 4. The peak is refined below one frame, and the phase is found by testing every offset inside
- *    one period and keeping the one whose beats land on the most onsets.
+ * 1. The signal is cut into overlapping frames and each frame's spectrum is taken.
+ * 2. The onset strength of a frame is how much its spectrum grew compared to the frame before: a
+ *    drum hit or a plucked note lights up many frequencies at once, a held note does not. Spectrum
+ *    growth is used rather than plain loudness because it survives a bass line and a vocal, which
+ *    is exactly where a loudness-based detector goes wrong on real music.
+ * 3. That onset signal is autocorrelated over the lags that correspond to 60-200 BPM, and the peak
+ *    is refined below one frame.
+ * 4. A steady beat also repeats every second beat, so if the half lag is nearly as strong the
+ *    faster reading wins; that is what stops a fast song being reported at half speed.
+ * 5. The phase is found by testing every offset inside one period and keeping the one whose beats
+ *    land on the most onsets.
  *
  * It is honest about failure: [BeatGrid.confidence] compares the peak against the typical value of
- * the autocorrelation, so noise or a free-tempo recording comes back low and the caller can ask
- * the listener to tap the tempo instead of mixing something wrong.
+ * the autocorrelation, so noise, a spoken word recording or a free-tempo performance comes back low
+ * and the caller can ask the listener to tap the tempo instead of mixing something wrong.
  *
- * No Android API is used, so this is unit tested on the JVM against synthetic click tracks with
- * known tempos (see BeatDetectorTest).
+ * No Android API is used, so this is unit tested on the JVM (see BeatDetectorTest).
  */
 object BeatDetector {
 
     const val MIN_BPM = 60.0
     const val MAX_BPM = 200.0
 
-    /** Samples per energy frame, and how far the frame moves. The overlap gives a frame rate of
-     *  about 86 Hz at 44.1 kHz, fine enough to place a beat to a few milliseconds. */
+    /** Samples per analysis frame, and how far the frame moves. */
     private const val WINDOW = 1024
     private const val HOP = 256
 
@@ -62,25 +69,9 @@ object BeatDetector {
         if (sampleRate <= 0 || samples.isEmpty()) return null
         val limit = minOf(samples.size, sampleRate * maxSeconds)
         if (limit < WINDOW * 4) return null
-        val frameCount = (limit - WINDOW) / HOP + 1
+        val onset = spectralFlux(samples, limit) ?: return null
+        val frameCount = onset.size
         if (frameCount < 32) return null
-
-        val energy = DoubleArray(frameCount)
-        for (frame in 0 until frameCount) {
-            var sum = 0.0
-            val base = frame * HOP
-            for (i in 0 until WINDOW) {
-                val value = samples[base + i].toDouble()
-                sum += value * value
-            }
-            energy[frame] = sum / WINDOW
-        }
-
-        val onset = DoubleArray(frameCount)
-        for (frame in 1 until frameCount) {
-            val delta = energy[frame] - energy[frame - 1]
-            onset[frame] = if (delta > 0.0) delta else 0.0
-        }
 
         val mean = onset.average()
         var variance = 0.0
@@ -110,8 +101,8 @@ object BeatDetector {
         var bestLag = minLag
         for (lag in minLag..maxLag) if (scores[lag] > scores[bestLag]) bestLag = lag
 
-        // A steady beat also repeats every second or fourth beat, so the strongest lag is often
-        // half the real tempo. If the half lag is nearly as strong, the faster reading is right.
+        // A steady beat also repeats every second beat, so the strongest lag is often half the real
+        // tempo. If the half lag is nearly as strong, the faster reading is the right one.
         val halfLag = bestLag / 2
         if (halfLag >= minLag && scores[halfLag] >= 0.6 * scores[bestLag]) {
             bestLag = halfLag
@@ -162,6 +153,97 @@ object BeatDetector {
             firstBeatMs = (bestPhase / frameRate * 1000.0).roundToLongSafe(),
             confidence = confidence
         )
+    }
+
+    /**
+     * Onset strength per frame: how much the spectrum grew since the previous frame, with the
+     * magnitudes log-compressed first so quiet detail counts as much as a loud bass drum.
+     */
+    private fun spectralFlux(samples: FloatArray, limit: Int): DoubleArray? {
+        val frameCount = (limit - WINDOW) / HOP + 1
+        if (frameCount < 8) return null
+        val hann = DoubleArray(WINDOW) { 0.5 - 0.5 * cos(2.0 * PI * it / (WINDOW - 1)) }
+        val real = DoubleArray(WINDOW)
+        val imaginary = DoubleArray(WINDOW)
+        val bins = WINDOW / 2 + 1
+        var previous: DoubleArray? = null
+        val flux = DoubleArray(frameCount)
+        for (frame in 0 until frameCount) {
+            val base = frame * HOP
+            for (i in 0 until WINDOW) {
+                real[i] = samples[base + i] * hann[i]
+                imaginary[i] = 0.0
+            }
+            fft(real, imaginary)
+            val current = DoubleArray(bins)
+            for (bin in 0 until bins) {
+                current[bin] = ln(1.0 + 10.0 * hypot(real[bin], imaginary[bin]))
+            }
+            val before = previous
+            if (before != null) {
+                var sum = 0.0
+                for (bin in 0 until bins) {
+                    val delta = current[bin] - before[bin]
+                    if (delta > 0.0) sum += delta
+                }
+                flux[frame] = sum
+            }
+            previous = current
+        }
+        return flux
+    }
+
+    /** In-place iterative radix-2 FFT. The frame length is a power of two, so this is enough. */
+    private fun fft(real: DoubleArray, imaginary: DoubleArray) {
+        val n = real.size
+        var j = 0
+        for (i in 1 until n) {
+            var bit = n shr 1
+            while (j and bit != 0) {
+                j = j xor bit
+                bit = bit shr 1
+            }
+            j = j or bit
+            if (i < j) {
+                var swap = real[i]
+                real[i] = real[j]
+                real[j] = swap
+                swap = imaginary[i]
+                imaginary[i] = imaginary[j]
+                imaginary[j] = swap
+            }
+        }
+        var length = 2
+        while (length <= n) {
+            val angle = -2.0 * PI / length
+            val stepReal = cos(angle)
+            val stepImaginary = sin(angle)
+            var start = 0
+            while (start < n) {
+                var currentReal = 1.0
+                var currentImaginary = 0.0
+                val half = length / 2
+                for (k in 0 until half) {
+                    val leftIndex = start + k
+                    val rightIndex = leftIndex + half
+                    val rightReal = real[rightIndex] * currentReal -
+                            imaginary[rightIndex] * currentImaginary
+                    val rightImaginary = real[rightIndex] * currentImaginary +
+                            imaginary[rightIndex] * currentReal
+                    val leftReal = real[leftIndex]
+                    val leftImaginary = imaginary[leftIndex]
+                    real[leftIndex] = leftReal + rightReal
+                    imaginary[leftIndex] = leftImaginary + rightImaginary
+                    real[rightIndex] = leftReal - rightReal
+                    imaginary[rightIndex] = leftImaginary - rightImaginary
+                    val nextReal = currentReal * stepReal - currentImaginary * stepImaginary
+                    currentImaginary = currentReal * stepImaginary + currentImaginary * stepReal
+                    currentReal = nextReal
+                }
+                start += length
+            }
+            length = length shl 1
+        }
     }
 
     private fun Double.roundToLongSafe(): Long =
