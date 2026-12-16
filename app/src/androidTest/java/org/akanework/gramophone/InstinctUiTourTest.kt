@@ -32,6 +32,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlinx.coroutines.flow.first
 import org.akanework.gramophone.logic.GramophoneApplication
+import org.akanework.gramophone.logic.utils.AudioCapture
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -361,9 +362,19 @@ class InstinctUiTourTest {
         device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
         instr.waitForIdleSync()
         Thread.sleep(1_000)
+        val capture = File(ctx.cacheDir, "crossfade-capture.wav")
+        AudioCapture.start(capture, 44100)
+        Thread.sleep(1_000)
         mark("crossfade-start")
         Thread.sleep(13_000)
         mark("crossfade-end")
+        AudioCapture.stop()
+        record(
+            "audio captured from the players",
+            capture.exists() && capture.length() > 200_000,
+            "${capture.length()} bytes, ${AudioCapture.blockCount} blocks, " +
+                    "${AudioCapture.clippedSampleCount} clipped samples"
+        )
         shot("now-playing-crossfade-on")
         val onLog = logcat("Crossfade")
         record("crossfade started with it on", onLog.contains("crossfade started"), onLog.trim())

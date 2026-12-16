@@ -35,12 +35,15 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import org.akanework.gramophone.logic.utils.PostAmpAudioOutputProvider
+import org.akanework.gramophone.BuildConfig
+import org.akanework.gramophone.logic.utils.CaptureAudioProcessor
 import org.akanework.gramophone.logic.utils.ReplayGainAudioProcessor
 import org.nift4.alacdecoder.AlacRenderer
 
 class GramophoneRenderFactory(
     context: Context,
     private val rgAp: ReplayGainAudioProcessor,
+    private val captureAudioProcessor: CaptureAudioProcessor = CaptureAudioProcessor(),
     private val configurationListener: (Format?) -> Unit,
     private val audioSinkListener: (PostAmpAudioOutputProvider) -> Unit
 ) :
@@ -118,7 +121,10 @@ class GramophoneRenderFactory(
         builder.setAudioProcessorChain(object : AudioProcessorChain {
             override fun getAudioProcessors(inputFormat: Format): Array<out AudioProcessor> {
                 rgAp.setRootFormat(inputFormat)
-                return arrayOf(rgAp)
+                // In a debug build a copy of the audio can be recorded for the emulator tests;
+                // the processor disables itself when no capture is running.
+                return if (BuildConfig.DEBUG) arrayOf(captureAudioProcessor, rgAp)
+                else arrayOf(rgAp)
             }
 
             override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
