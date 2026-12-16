@@ -352,7 +352,7 @@ class InstinctUiTourTest {
         if (sliders.isNotEmpty()) {
             val slider = sliders[0]
             val bounds = slider.visibleBounds
-            device.click(bounds.right - bounds.width / 6, bounds.centerY())
+            device.click(bounds.right - bounds.width() / 6, bounds.centerY())
             instr.waitForIdleSync()
             Thread.sleep(800)
         } else {
