@@ -2,12 +2,13 @@
 """Measures the audio the app actually played, recorded by the debug audio tap.
 
 Usage:
-  analyze-capture.py normalisation OFF.wav ON.wav [WINDOW]
+  analyze-capture.py normalisation OFF.wav ON.wav [WINDOW] [--at SECONDS]
       Reports the level step at the handover between a quiet and a loud track, with the
       sound normaliser off and on. The step has to shrink when it is on.
       WINDOW, if given as START:END in seconds, restricts the search to that stretch of the
-      recording, for real music where a musical change of its own could otherwise be picked
-      up as the step.
+      recording. --at SECONDS looks within 2.5 seconds of a known handover, which is what the
+      emulator run passes: on real music the largest jump in the file is often the music itself,
+      not the change of track.
 
   analyze-capture.py crossfade CAPTURE.wav
       Reports, for a crossfade: whether both tones are present during the overlap, how flat
@@ -162,7 +163,14 @@ def main():
         return 2
     mode = sys.argv[1]
     if mode == "normalisation" and len(sys.argv) >= 4:
-        window = parse_window(sys.argv[4] if len(sys.argv) > 4 else "")
+        args = sys.argv[4:]
+        window = None
+        if args and not args[0].startswith("--"):
+            window = parse_window(args.pop(0))
+        if len(args) >= 2 and args[0] == "--at":
+            at = float(args[1])
+            window = (max(0.0, at - 2.5), at + 2.5)
+            print(f"looking for the handover within 2.5 s of {at:.1f} s")
         return mode_normalisation(sys.argv[2], sys.argv[3], window)
     if mode == "crossfade":
         return mode_crossfade(sys.argv[2])

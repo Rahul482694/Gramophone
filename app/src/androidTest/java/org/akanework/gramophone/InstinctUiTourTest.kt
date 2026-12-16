@@ -24,6 +24,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.preference.PreferenceManager
 import androidx.test.platform.app.InstrumentationRegistry
@@ -465,10 +466,14 @@ class InstinctUiTourTest {
         launchApp()
         device.wait(Until.hasObject(By.textContains(first)), 15_000)
         val file = File(ctx.cacheDir, "$name.wav")
+        val started = SystemClock.elapsedRealtime()
         AudioCapture.start(file, 44100)
         tapText(first)
         Thread.sleep(firstMillis)
         tapText(second)
+        // Where the handover sits in the recording, so the analysis looks there instead of at
+        // whatever loud moment the music happens to have.
+        lines.add("HANDOVER $name ${(SystemClock.elapsedRealtime() - started) / 1000.0}")
         Thread.sleep(secondMillis)
         AudioCapture.stop()
         record(

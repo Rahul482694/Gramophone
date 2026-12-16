@@ -120,13 +120,15 @@ jobs:
           else
             echo "the crossfade capture was not pulled"; failed=1
           fi
+          at=$(awk '$1=="HANDOVER" && $2=="capture-normalisation-off" {print $3}' out/result.txt 2>/dev/null)
           if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
-            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || failed=1
+            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav ${at:+--at $at} | tee out/normalisation-analysis.txt || failed=1
           else
             echo "the normalisation captures were not pulled"; failed=1
           fi
+          real_at=$(awk '$1=="HANDOVER" && $2=="real-normalisation-off" {print $3}' out/result.txt 2>/dev/null)
           if [ -f out/real-normalisation-off.wav ] && [ -f out/real-normalisation-on.wav ]; then
-            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav 4:13 | tee out/real-normalisation-analysis.txt || failed=1
+            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav ${real_at:+--at $real_at} | tee out/real-normalisation-analysis.txt || failed=1
           else
             echo "the real music captures were not pulled"; failed=1
           fi
