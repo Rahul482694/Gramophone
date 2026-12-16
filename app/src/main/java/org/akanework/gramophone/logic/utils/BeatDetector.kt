@@ -138,13 +138,15 @@ object BeatDetector {
             phase += 0.25
         }
 
-        val window = scores.copyOfRange(minLag, maxLag + 1).sorted()
-        val median = window[window.size / 2]
-        val peak = scores[bestLag]
-        // The typical autocorrelation value is often negative, so only a non-positive peak means
-        // there is nothing to be confident about.
-        val confidence = if (peak <= 0.0) 0.0
-        else ((peak - median) / peak).coerceIn(0.0, 1.0)
+        // How much of all the onset energy in the track actually falls on the beats we found.
+        // A real beat concentrates it there; noise, a spoken word recording or a free-tempo
+        // performance spreads it everywhere and comes back with a low number. Autocorrelation
+        // alone cannot tell those apart: on plain noise some lag always stands out from the others.
+        var onsetTotal = 0.0
+        for (value in onset) if (value > 0.0) onsetTotal += value
+        val confidence = if (onsetTotal > 0.0) {
+            (bestPhaseScore / onsetTotal).coerceIn(0.0, 1.0)
+        } else 0.0
 
         val bpm = 60.0 * frameRate / period
         if (bpm < MIN_BPM * 0.9 || bpm > MAX_BPM * 1.1) return null

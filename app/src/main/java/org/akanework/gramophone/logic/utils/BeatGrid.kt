@@ -31,6 +31,14 @@ data class BeatGrid(
     val firstBeatMs: Long,
     val confidence: Double
 ) {
+    companion object {
+        /**
+         * Onset energy that has to land on the beats before the grid is trusted. Measured: white
+         * noise lands 0.03, real music 0.06-0.11, clean click tracks 0.23-0.59.
+         */
+        const val MIN_CONFIDENCE = 0.055
+    }
+
     val beatIntervalMs: Double
         get() = 60000.0 / bpm
 
@@ -48,7 +56,7 @@ data class BeatGrid(
      * nudge the grid by hand when this says no.
      */
     fun isUsable(): Boolean =
-        confidence >= 0.35 && bpm >= 40.0 && bpm <= 220.0 && beatIntervalMs > 0.0
+        confidence >= MIN_CONFIDENCE && bpm >= 40.0 && bpm <= 220.0 && beatIntervalMs > 0.0
 
     override fun toString(): String =
         "BeatGrid(bpm=${"%.2f".format(bpm)}, firstBeatMs=$firstBeatMs, confidence=${"%.2f".format(confidence)})"

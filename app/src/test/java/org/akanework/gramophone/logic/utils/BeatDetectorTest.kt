@@ -66,7 +66,7 @@ class BeatDetectorTest {
         )
         assertTrue(
             "confidence for $expected BPM was ${actual.confidence}",
-            actual.confidence >= 0.35
+            actual.confidence >= BeatGrid.MIN_CONFIDENCE
         )
     }
 
