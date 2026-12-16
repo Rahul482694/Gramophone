@@ -46,8 +46,10 @@ object BeatDetector {
     const val MIN_BPM = 60.0
     const val MAX_BPM = 200.0
 
-    /** Samples per energy frame. 1024 at 44.1 kHz is about 23 ms, fine enough for a beat. */
-    private const val FRAME = 1024
+    /** Samples per energy frame, and how far the frame moves. The overlap gives a frame rate of
+     *  about 86 Hz at 44.1 kHz, fine enough to place a beat to a few milliseconds. */
+    private const val WINDOW = 1024
+    private const val HOP = 256
 
     /** Only the first [maxSeconds] are analysed: a beat grid does not get better after a minute. */
     private const val DEFAULT_MAX_SECONDS = 60
@@ -59,18 +61,19 @@ object BeatDetector {
     ): BeatGrid? {
         if (sampleRate <= 0 || samples.isEmpty()) return null
         val limit = minOf(samples.size, sampleRate * maxSeconds)
-        val frameCount = limit / FRAME
+        if (limit < WINDOW * 4) return null
+        val frameCount = (limit - WINDOW) / HOP + 1
         if (frameCount < 32) return null
 
         val energy = DoubleArray(frameCount)
         for (frame in 0 until frameCount) {
             var sum = 0.0
-            val base = frame * FRAME
-            for (i in 0 until FRAME) {
+            val base = frame * HOP
+            for (i in 0 until WINDOW) {
                 val value = samples[base + i].toDouble()
                 sum += value * value
             }
-            energy[frame] = sum / FRAME
+            energy[frame] = sum / WINDOW
         }
 
         val onset = DoubleArray(frameCount)
@@ -86,7 +89,7 @@ object BeatDetector {
         if (deviation <= 0.0) return null // silence, or a completely flat signal
         for (i in onset.indices) onset[i] = (onset[i] - mean) / deviation
 
-        val frameRate = sampleRate.toDouble() / FRAME
+        val frameRate = sampleRate.toDouble() / HOP
         val minLag = maxOf(1, (60.0 / MAX_BPM * frameRate).roundToInt())
         val maxLag = minOf(frameCount / 2, (60.0 / MIN_BPM * frameRate).roundToInt() + 1)
         if (maxLag <= minLag + 2) return null
@@ -106,6 +109,13 @@ object BeatDetector {
 
         var bestLag = minLag
         for (lag in minLag..maxLag) if (scores[lag] > scores[bestLag]) bestLag = lag
+
+        // A steady beat also repeats every second or fourth beat, so the strongest lag is often
+        // half the real tempo. If the half lag is nearly as strong, the faster reading is right.
+        val halfLag = bestLag / 2
+        if (halfLag >= minLag && scores[halfLag] >= 0.6 * scores[bestLag]) {
+            bestLag = halfLag
+        }
 
         var period = bestLag.toDouble()
         if (bestLag > minLag && bestLag < maxLag) {
@@ -140,7 +150,9 @@ object BeatDetector {
         val window = scores.copyOfRange(minLag, maxLag + 1).sorted()
         val median = window[window.size / 2]
         val peak = scores[bestLag]
-        val confidence = if (peak <= 0.0 || median <= 0.0) 0.0
+        // The typical autocorrelation value is often negative, so only a non-positive peak means
+        // there is nothing to be confident about.
+        val confidence = if (peak <= 0.0) 0.0
         else ((peak - median) / peak).coerceIn(0.0, 1.0)
 
         val bpm = 60.0 * frameRate / period
