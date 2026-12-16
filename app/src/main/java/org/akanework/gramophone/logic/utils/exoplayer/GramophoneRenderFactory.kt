@@ -44,10 +44,10 @@ import org.nift4.alacdecoder.AlacRenderer
 class GramophoneRenderFactory(
     context: Context,
     private val rgAp: ReplayGainAudioProcessor,
-    private val captureAudioProcessor: CaptureAudioProcessor = CaptureAudioProcessor(),
-    private val loudnessNormalizer: LoudnessNormalizerAudioProcessor = LoudnessNormalizerAudioProcessor(),
     private val configurationListener: (Format?) -> Unit,
-    private val audioSinkListener: (PostAmpAudioOutputProvider) -> Unit
+    private val audioSinkListener: (PostAmpAudioOutputProvider) -> Unit,
+    private val captureAudioProcessor: CaptureAudioProcessor = CaptureAudioProcessor(),
+    private val loudnessNormalizer: LoudnessNormalizerAudioProcessor = LoudnessNormalizerAudioProcessor()
 ) :
     DefaultRenderersFactory(context) {
     override fun buildTextRenderers(
