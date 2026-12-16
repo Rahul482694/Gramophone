@@ -10,4 +10,3 @@
 .externalNativeBuild
 .cxx
 local.properties
-app/src/androidTest/assets/instinct-music/*.mp3

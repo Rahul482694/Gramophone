@@ -35,10 +35,11 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
    the toggle off and on, and `analyze-capture.py normalisation` fails the run when the step does not
    shrink by at least 3 dB.
 3. Acceptance run on real music from his Drive music folder; synthetic tones stay for the fast
-   deterministic cases only. Two excerpts (Little Joe - The Spaniels, -22 LUFS, and I Wonder Why -
-   Dion & The Belmonts, -11 LUFS) are committed AES-encrypted under
-   `app/src/androidTest/assets/instinct-music/` and unlocked by the workflow from the
-   `INSTINCT_MUSIC_KEY` repo secret, so the public fork carries no music.
+   deterministic cases only. The emulator job fetches the two tracks (Little Joe - The Spaniels,
+   about -22 LUFS, and I Wonder Why - Dion & The Belmonts, about -11 LUFS) from urls held in the
+   `INSTINCT_MUSIC_QUIET_URL` / `INSTINCT_MUSIC_LOUD_URL` repo secrets, cuts the excerpts on the
+   runner, pushes them to the emulator and throws them away with the job. No music is committed
+   here, and the test skips when the urls are absent.
 
 ## How to run
 

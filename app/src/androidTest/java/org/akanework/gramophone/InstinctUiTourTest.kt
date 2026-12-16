@@ -479,17 +479,17 @@ class InstinctUiTourTest {
 
     /**
      * The acceptance run, on real music instead of tones: two songs from his own library, one much
-     * quieter than the other, with the normaliser off and then on. The files come from his Drive
-     * music folder, encrypted in the repo and unlocked by the workflow, so a public fork never
-     * carries the music itself.
+     * quieter than the other, with the normaliser off and then on. The workflow fetches both tracks
+     * from his Drive for the duration of the run, cuts the excerpts on the runner and pushes them to
+     * the device, so no music is ever committed here.
      */
     private fun runRealMusicNormalisation() {
-        val quiet = insertAsset("instinct-quiet.mp3", "Instinct Real Quiet")
-        val loud = insertAsset("instinct-loud.mp3", "Instinct Real Loud")
+        val quiet = insertDeviceFile("instinct-quiet.mp3", "Instinct Real Quiet")
+        val loud = insertDeviceFile("instinct-loud.mp3", "Instinct Real Loud")
         if (!quiet || !loud) {
             record(
-                "real music fixtures available", false,
-                "assets/instinct-music is not unlocked in this build, skipped"
+                "real music present on the device", false,
+                "the workflow did not put the two tracks on the device, skipped"
             )
             return
         }
@@ -510,13 +510,14 @@ class InstinctUiTourTest {
         prefs().edit().putBoolean("loudness_normalization", false).commit()
     }
 
-    /** Adds an audio file shipped with the test APK to the music library, through MediaStore. */
-    private fun insertAsset(asset: String, title: String): Boolean {
-        val bytes = try {
-            instr.context.assets.open("instinct-music/$asset").use { it.readBytes() }
-        } catch (e: Exception) {
-            return false
-        }
+    /**
+     * Copies a track the workflow pushed onto the device into the library, through MediaStore.
+     * Returns false when the file is not there, which is how this run skips on a build that did
+     * not fetch the music.
+     */
+    private fun insertDeviceFile(name: String, title: String): Boolean {
+        val source = File("/sdcard/Music/InstinctTest/$name")
+        if (!source.isFile) return false
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, "$title.mp3")
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
@@ -526,7 +527,9 @@ class InstinctUiTourTest {
         }
         val uri = ctx.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
             ?: return false
-        ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            source.inputStream().use { it.copyTo(out) }
+        }
         ctx.contentResolver.update(
             uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null
         )

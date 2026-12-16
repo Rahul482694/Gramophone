@@ -24,21 +24,30 @@ jobs:
       - name: Set release type
         run: echo releaseType=CI > package.properties
 
-      - name: Unlock the real music fixtures
+      - name: Fetch the real music for the acceptance run
         env:
-          FIXTURE_KEY: ${{ secrets.INSTINCT_MUSIC_KEY }}
+          QUIET_URL: ${{ secrets.INSTINCT_MUSIC_QUIET_URL }}
+          LOUD_URL: ${{ secrets.INSTINCT_MUSIC_LOUD_URL }}
         run: |
-          mkdir -p app/src/androidTest/assets/instinct-music
-          if [ -z "$FIXTURE_KEY" ]; then
-            echo "no fixture key in this repo, the real music demo will skip"
+          mkdir -p real-music
+          if [ -z "$QUIET_URL" ] || [ -z "$LOUD_URL" ]; then
+            echo "no real music urls in this repo, the acceptance run will skip"
             exit 0
           fi
-          for n in quiet loud; do
-            printf '%s' "$FIXTURE_KEY" | openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass stdin \
-              -in app/src/androidTest/assets/instinct-music/instinct-$n.mp3.enc \
-              -out app/src/androidTest/assets/instinct-music/instinct-$n.mp3
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail -o real-music/quiet.flac "$QUIET_URL"
+          curl -sSL --fail -o real-music/loud.flac "$LOUD_URL"
+          for pair in quiet:instinct-quiet loud:instinct-loud; do
+            src="${pair%%:*}"; out="${pair##*:}"
+            ffmpeg -hide_banner -loglevel error -y -ss 32 -t 15 -i "real-music/$src.flac" \
+              -codec:a libmp3lame -b:a 64k -ac 1 -ar 44100 "real-music/$out.mp3"
           done
-          ls -la app/src/androidTest/assets/instinct-music/
+          rm -f real-music/quiet.flac real-music/loud.flac
+          for f in real-music/*.mp3; do
+            printf '%s ' "$f"
+            ffmpeg -hide_banner -nostats -i "$f" -af ebur128 -f null - 2>&1 \
+              | grep -A5 "Integrated loudness" | grep "I:" | tail -1
+          done
 
       - name: Enable KVM
         run: |
@@ -64,6 +73,9 @@ jobs:
             adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
+            adb shell mkdir -p /sdcard/Music/InstinctTest || true
+            adb push real-music/instinct-quiet.mp3 /sdcard/Music/InstinctTest/ || true
+            adb push real-music/instinct-loud.mp3 /sdcard/Music/InstinctTest/ || true
             adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
             nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &
             adb shell date +%s | sed 's/$/000/' > out-recording-start.txt
