@@ -386,13 +386,14 @@ class InstinctUiTourTest {
         shell("logcat -c")
         launchApp()
         device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
+        // The capture starts before playback does: the audio chain is built when a player first
+        // renders, so a capture switched on mid-song can find no tap in the chain at all.
+        val capture = File(ctx.cacheDir, "crossfade-capture.wav")
+        AudioCapture.start(capture, 44100)
         tapText("Instinct Tone A")
         Thread.sleep(2_000)
         device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
         instr.waitForIdleSync()
-        Thread.sleep(1_000)
-        val capture = File(ctx.cacheDir, "crossfade-capture.wav")
-        AudioCapture.start(capture, 44100)
         Thread.sleep(1_000)
         mark("crossfade-start")
         Thread.sleep(13_000)

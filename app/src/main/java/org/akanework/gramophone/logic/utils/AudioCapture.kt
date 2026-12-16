@@ -54,6 +54,7 @@ object AudioCapture {
     private var mix = FloatArray(0)
     private val cursors = HashMap<String, Int>()
     private var flushedFrames = 0
+    private var highWater = 0
     private var startMillis = 0L
     private var clippedSamples = 0L
     private var submittedBlocks = 0L
@@ -74,6 +75,7 @@ object AudioCapture {
             mix = FloatArray(rate * 10)
             cursors.clear()
             flushedFrames = 0
+            highWater = 0
             startMillis = SystemClock.elapsedRealtime()
             clippedSamples = 0
             submittedBlocks = 0
@@ -129,6 +131,7 @@ object AudioCapture {
                 mix[offset + i] = value
             }
             cursors[source] = offset + mono.size
+            highWater = max(highWater, offset + mono.size)
             submittedBlocks++
             // Keep the file roughly current so a killed run still leaves usable audio behind.
             val completeUpTo = offset - sampleRate / 2
@@ -161,7 +164,9 @@ object AudioCapture {
     }
 
     private fun flushLocked(upToFrame: Int) {
-        val target = min(upToFrame, mix.size)
+        // Only up to the last frame a player actually wrote: the buffer is grown in steps, and
+        // writing the whole of it would leave seconds of silence at the end of every capture.
+        val target = min(upToFrame, min(mix.size, highWater))
         if (target <= flushedFrames) return
         val raf = out ?: return
         val frames = target - flushedFrames

@@ -114,15 +114,24 @@ jobs:
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install --quiet numpy
           ls -la out/*.wav || true
-          if [ ! -f out/crossfade-capture.wav ]; then echo "the crossfade capture was not pulled"; exit 1; fi
-          /tmp/py/bin/python .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt
-          if [ ! -f out/capture-normalisation-off.wav ] || [ ! -f out/capture-normalisation-on.wav ]; then echo "the normalisation captures were not pulled"; exit 1; fi
-          /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt
-          if [ -f out/real-normalisation-off.wav ] && [ -f out/real-normalisation-on.wav ]; then
-            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav 4:13 | tee out/real-normalisation-analysis.txt
+          failed=0
+          if [ -f out/crossfade-capture.wav ]; then
+            /tmp/py/bin/python .github/scripts/analyze-capture.py crossfade out/crossfade-capture.wav | tee out/crossfade-analysis.txt || failed=1
           else
-            echo "no real music captures: the fixtures were not unlocked in this build"
+            echo "the crossfade capture was not pulled"; failed=1
           fi
+          if [ -f out/capture-normalisation-off.wav ] && [ -f out/capture-normalisation-on.wav ]; then
+            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || failed=1
+          else
+            echo "the normalisation captures were not pulled"; failed=1
+          fi
+          if [ -f out/real-normalisation-off.wav ] && [ -f out/real-normalisation-on.wav ]; then
+            /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav 4:13 | tee out/real-normalisation-analysis.txt || failed=1
+          else
+            echo "the real music captures were not pulled"; failed=1
+          fi
+          echo "audio checks failed: $failed"
+          exit $failed
 
       - uses: actions/upload-artifact@v4
         if: always()
