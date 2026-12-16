@@ -865,9 +865,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             .setHandleAudioBecomingNoisy(false)
             .setTrackSelector(DefaultTrackSelector(this))
             .setPlaybackLooper(internalPlaybackThread.looper)
-            // The player is built on a background thread (see CrossfadeController); it has to
-            // answer calls on a thread of its own rather than the caller's.
-            .setApplicationLooper(Looper.myLooper()!!)
+            // Built on CrossfadeController's background thread, which the builder then takes as the
+            // player's application looper, so calls into it from the UI thread are queued.
             .build()
     }
 
