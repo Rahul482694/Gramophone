@@ -49,12 +49,14 @@ jobs:
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
             adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
-            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             mkdir -p out
             adb root || true
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
+          for w in crossfade-capture capture-normalisation-off capture-normalisation-on; do
+            adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true
+          done
             ls -la out/*.mp4 || true
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
@@ -130,6 +132,7 @@ jobs:
         run: |
           mkdir -p upstream/app/src/androidTest
           cp -r fork/app/src/androidTest/java upstream/app/src/androidTest/
+          python3 fork/.github/scripts/strip-feature-demos.py upstream/app/src/androidTest/java/org/akanework/gramophone/InstinctUiTourTest.kt
           python3 fork/.github/scripts/patch-harness.py upstream/app/build.gradle.kts
           echo releaseType=CI > upstream/package.properties
           git -C upstream status --short | head -20

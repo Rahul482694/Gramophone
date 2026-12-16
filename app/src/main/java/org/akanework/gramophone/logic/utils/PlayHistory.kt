@@ -23,6 +23,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.media3.common.Player
 import uk.akane.libphonograph.items.albumId
+import java.util.concurrent.Executors
 
 /**
  * What was actually listened to, kept on the device and nowhere else.
@@ -140,6 +141,15 @@ class PlayTracker(private val history: PlayHistory) {
         const val MIN_LISTENED_MS = 4 * 60 * 1000L
     }
 
+    /**
+     * Writing a row opens the database, which is disk work. It happens here rather than on the
+     * thread that called [tick], because that thread is the main thread and a database open on it
+     * stalls the UI (and trips the debug build's StrictMode).
+     */
+    private val io = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "play-history").apply { isDaemon = true }
+    }
+
     private var currentId: String? = null
     private var title: String? = null
     private var artist: String? = null
@@ -195,17 +205,27 @@ class PlayTracker(private val history: PlayHistory) {
 
     private fun write(completed: Boolean) {
         val id = currentId ?: return
-        history.record(
-            PlayHistory.Play(
-                mediaId = id,
-                title = title,
-                artist = artist,
-                album = album,
-                albumId = albumId,
-                startedAt = startedAt,
-                listenedMs = listenedMs,
-                completed = completed
-            )
+        val play = PlayHistory.Play(
+            mediaId = id,
+            title = title,
+            artist = artist,
+            album = album,
+            albumId = albumId,
+            startedAt = startedAt,
+            listenedMs = listenedMs,
+            completed = completed
         )
+        io.execute {
+            try {
+                history.record(play)
+            } catch (e: RuntimeException) {
+                android.util.Log.e("PlayHistory", "could not record the play", e)
+            }
+        }
+    }
+
+    /** Stops the writer. Anything already queued still lands. */
+    fun close() {
+        io.shutdown()
     }
 }

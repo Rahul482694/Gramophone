@@ -865,6 +865,9 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             .setHandleAudioBecomingNoisy(false)
             .setTrackSelector(DefaultTrackSelector(this))
             .setPlaybackLooper(internalPlaybackThread.looper)
+            // The player is built on a background thread (see CrossfadeController); it has to
+            // answer calls on a thread of its own rather than the caller's.
+            .setApplicationLooper(Looper.myLooper()!!)
             .build()
     }
 
@@ -875,6 +878,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         unregisterReceiver(btReceiver)
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         if (this::crossfade.isInitialized) crossfade.stop()
+        if (this::playTracker.isInitialized) playTracker.close()
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE
         lastPlayedManager.save()
         scope.cancel()

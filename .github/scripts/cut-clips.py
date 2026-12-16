@@ -15,6 +15,7 @@ CLIPS = {
     "settings-crossfade": ("cf-settings-start", "cf-settings-end", 0.3),
     "crossfade-effect": ("crossfade-start", "crossfade-end", 0.5),
     "filter": ("filter-start", "filter-end", 0.5),
+    "settings-normalisation": ("norm-settings-start", "norm-settings-end", 0.3),
 }
 
 

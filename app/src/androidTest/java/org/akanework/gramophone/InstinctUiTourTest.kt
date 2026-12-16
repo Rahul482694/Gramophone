@@ -152,6 +152,22 @@ class InstinctUiTourTest {
         } else false
     }
 
+    /**
+     * Flips a switch preference by clicking the switch end of its row, and reports whether the
+     * stored value actually changed. Tapping the summary text lands on the row, but the switch end
+     * is where the hit area always is.
+     */
+    private fun toggleRow(summaryFragment: String, prefKey: String): Boolean {
+        val row = device.wait(Until.findObject(By.textContains(summaryFragment)), 5_000) ?: return false
+        val before = prefs().getBoolean(prefKey, false)
+        val bounds = row.visibleBounds
+        device.click(bounds.right - 40, bounds.centerY())
+        instr.waitForIdleSync()
+        Thread.sleep(600)
+        val after = prefs().getBoolean(prefKey, false)
+        return after != before
+    }
+
     private fun prefs() = PreferenceManager.getDefaultSharedPreferences(ctx)
 
     private fun currentSongCount(timeoutMs: Long = 30_000): Int {
@@ -342,7 +358,7 @@ class InstinctUiTourTest {
         device.wait(Until.findObject(By.textContains("Crossfade")), 5_000)
         Thread.sleep(1_000)
         shot("crossfade-setting-off")
-        val toggled = tapText("Blend the end of a song", 3_000)
+        val toggled = toggleRow("Blend the end of a song", "crossfade_enabled")
         record("toggled crossfade in the settings UI", toggled,
             "enabled=${prefs().getBoolean("crossfade_enabled", false)}")
         Thread.sleep(1_000)
@@ -408,9 +424,26 @@ class InstinctUiTourTest {
             .putBoolean("loudness_normalization", false)
             .commit()
         Thread.sleep(1_000)
+        // With it off: a quiet tone then a loud one, so the level jump is in the recording.
         recordCapture("capture-normalisation-off")
-        prefs().edit().putBoolean("loudness_normalization", true).commit()
-        Thread.sleep(1_500)
+
+        // Turn it on where a listener would: its own row in Audio settings, on camera.
+        mark("norm-settings-start")
+        startActivity("org.akanework.gramophone.ui.fragments.settings.AudioSettingsActivity")
+        device.wait(Until.findObject(By.textContains("Keep the level")), 5_000)
+        Thread.sleep(1_000)
+        shot("normalisation-setting-off")
+        record(
+            "toggled sound normalisation in the settings UI",
+            toggleRow("Keep the level between quiet and loud", "loudness_normalization"),
+            "enabled=${prefs().getBoolean("loudness_normalization", false)}"
+        )
+        Thread.sleep(1_000)
+        shot("normalisation-setting-on")
+        mark("norm-settings-end")
+        device.pressHome()
+
+        // The same two tones with it on: the jump between them has to shrink.
         recordCapture("capture-normalisation-on")
         prefs().edit().putBoolean("loudness_normalization", false).commit()
     }
@@ -421,7 +454,9 @@ class InstinctUiTourTest {
         val file = File(ctx.cacheDir, "$name.wav")
         AudioCapture.start(file, 44100)
         tapText("Instinct A Quiet")
-        Thread.sleep(13_000)
+        Thread.sleep(6_500)
+        tapText("Instinct B Loud")
+        Thread.sleep(7_500)
         AudioCapture.stop()
         record(
             "captured $name",
