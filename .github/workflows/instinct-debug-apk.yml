@@ -22,7 +22,7 @@ jobs:
       - name: Set release type
         run: echo releaseType=CI > package.properties
       - name: Crossfade logic tests
-        run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.CrossfadeEngineTest' --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Find apk
