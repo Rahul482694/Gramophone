@@ -48,7 +48,8 @@ jobs:
             adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
+            adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
+            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             mkdir -p out
             adb root || true
             sleep 3
@@ -138,7 +139,8 @@ jobs:
             adb install -r "$(ls upstream/app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
+            adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
+            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             mkdir -p out
             adb root || true
             sleep 3

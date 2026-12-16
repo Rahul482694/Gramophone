@@ -12,9 +12,9 @@ import sys
 
 # name -> (start marker, end marker, seconds of lead in before the start marker)
 CLIPS = {
-    "tour-ui": ("ui-start", "ui-end", 1.0),
-    "tour-crossfade": ("crossfade-start", "crossfade-end", 0.5),
-    "tour-filter": ("filter-start", "filter-end", 0.5),
+    "settings-crossfade": ("cf-settings-start", "cf-settings-end", 0.3),
+    "crossfade-effect": ("crossfade-start", "crossfade-end", 0.5),
+    "filter": ("filter-start", "filter-end", 0.5),
 }
 
 

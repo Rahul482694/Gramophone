@@ -41,16 +41,16 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Walks the app on an emulator, screenshotting every screen, and exercises the features this fork
- * adds (crossfade, library filters) so a change can be proven without a person tapping around.
+ * Drives the app on an emulator, in two runs that answer two different questions.
  *
- * Everything it produces lands in the app's files dir:
- *   screens/NN-name.png   one screenshot per screen
- *   screens/NN-name.xml   the accessibility tree of that screen
- *   result.txt            what was checked and whether it passed
+ * [screenshotTour] walks every screen and writes a screenshot plus the accessibility tree of each,
+ * so the fork can be compared against unmodified upstream screen by screen.
  *
- * The test is deliberately forgiving about navigation (a screen it cannot reach is recorded as
- * MISSING, not a crash) so one broken path does not throw away the screenshots of the others.
+ * [featureDemos] exercises the features this fork adds, through their own UI, and notes the wall
+ * clock time of each stretch so the screen recording can be cut into short clips that show the new
+ * control and the effect it has, not just the app running.
+ *
+ * Output lands in the app's files dir: screens/NN-name.png, screens/NN-name.xml, result.txt.
  */
 class InstinctUiTourTest {
 
@@ -73,6 +73,8 @@ class InstinctUiTourTest {
         device.pressHome()
     }
 
+    // ---------------------------------------------------------------- helpers
+
     private fun grantPermissions() {
         val pkg = ctx.packageName
         for (permission in listOf(
@@ -90,11 +92,19 @@ class InstinctUiTourTest {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
-    private fun logcat(tag: String): String =
-        shell("logcat -d -s $tag:V")
+    private fun logcat(tag: String): String = shell("logcat -d -s $tag:V")
 
     private fun record(name: String, ok: Boolean, detail: String = "") {
         lines.add("${if (ok) "PASS" else "FAIL"}  $name${if (detail.isEmpty()) "" else "  ($detail)"}")
+    }
+
+    /**
+     * Notes the wall clock time of a stretch of the tour. The workflow records the screen and cuts
+     * the clips from these marks: a background screenrecord started from inside the app's shell
+     * dies with the shell, so the recording has to come from outside.
+     */
+    private fun mark(name: String) {
+        lines.add("TIME ${System.currentTimeMillis()} $name")
     }
 
     private fun shot(name: String) {
@@ -113,13 +123,11 @@ class InstinctUiTourTest {
 
     private fun startActivity(className: String): Boolean {
         return try {
-            val intent = Intent().apply {
+            ctx.startActivity(Intent().apply {
                 setClassName(ctx, className)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            ctx.startActivity(intent)
+            })
             device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 5_000)
-            true
         } catch (e: Exception) {
             record("open $className", false, e.message ?: "")
             false
@@ -130,10 +138,34 @@ class InstinctUiTourTest {
         val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ctx.startActivity(intent)
-        device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 20_000)
+        device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 15_000)
     }
 
-    /** The WAV bytes of a sine tone with a pulse, so two test tracks are easy to tell apart. */
+    private fun tapText(text: String, timeoutMs: Long = 5_000): Boolean {
+        val obj = device.wait(Until.findObject(By.textContains(text)), timeoutMs)
+        return if (obj != null) {
+            obj.click()
+            instr.waitForIdleSync()
+            Thread.sleep(400)
+            true
+        } else false
+    }
+
+    private fun prefs() = PreferenceManager.getDefaultSharedPreferences(ctx)
+
+    private fun songCount(wanted: Int, timeoutMs: Long = 30_000): Int {
+        val app = ctx.applicationContext as GramophoneApplication
+        return runCatching {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(timeoutMs) {
+                    app.reader.songListFlow.first { it != null && it.size == wanted }!!.size
+                }
+            }
+        }.getOrElse { -1 }
+    }
+
+    // ---------------------------------------------------------------- test tones
+
     private fun wavBytes(freq: Double, seconds: Int, bpm: Int): ByteArray {
         val sampleRate = 44100
         val samples = sampleRate * seconds
@@ -164,8 +196,8 @@ class InstinctUiTourTest {
         "WAVE".forEachIndexed { i, c -> header[8 + i] = c.code.toByte() }
         "fmt ".forEachIndexed { i, c -> header[12 + i] = c.code.toByte() }
         put32(16, 16)
-        put16(20, 1) // PCM
-        put16(22, 1) // mono
+        put16(20, 1)
+        put16(22, 1)
         put32(24, sampleRate)
         put32(28, sampleRate * 2)
         put16(32, 2)
@@ -175,10 +207,7 @@ class InstinctUiTourTest {
         return header + pcm
     }
 
-    /**
-     * Adds a test tone to the device's music library through MediaStore, which is how a normal
-     * app has to do it since Android 11, and returns the file path the library filter works on.
-     */
+    /** Adds a test tone to the music library through MediaStore and returns its file path. */
     private fun writeTone(name: String, freq: Double, seconds: Int, bpm: Int): String {
         val bytes = wavBytes(freq, seconds, bpm)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -193,13 +222,13 @@ class InstinctUiTourTest {
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values
             ) ?: return ""
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-            ctx.contentResolver.update(uri, done, null, null)
+            ctx.contentResolver.update(
+                uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) },
+                null, null
+            )
             ctx.contentResolver.query(
                 uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null
-            )?.use {
-                if (it.moveToFirst()) return it.getString(0) ?: ""
-            }
+            )?.use { if (it.moveToFirst()) return it.getString(0) ?: "" }
             return ""
         }
         val dir = File(
@@ -214,60 +243,187 @@ class InstinctUiTourTest {
         return file.absolutePath
     }
 
-    private fun prefs() = PreferenceManager.getDefaultSharedPreferences(ctx)
-
-    /**
-     * Notes the wall clock time of a stretch of the tour. The workflow records the screen for the
-     * whole run and cuts the clips from these marks, which is the only way to get video out of an
-     * emulator reliably: a background screenrecord started from inside the app's shell dies with
-     * the shell.
-     */
-    private fun mark(name: String) {
-        lines.add("TIME ${System.currentTimeMillis()} $name")
-    }
-
-    private fun tapText(text: String, timeoutMs: Long = 5_000): Boolean {
-        val obj = device.wait(Until.findObject(By.textContains(text)), timeoutMs)
-        return if (obj != null) {
-            obj.click()
-            instr.waitForIdleSync()
-            Thread.sleep(500)
-            true
-        } else false
-    }
-
-    @Test
-    fun tour() {
-        try {
-            runTour()
-        } finally {
-            result.writeText(lines.joinToString("\n"))
-        }
-    }
-
-    private fun runTour() {
-        // Library content: two tones the crossfade test can play.
-        val toneAPath = writeTone("Instinct Tone A", 220.0, 12, 120)
-        writeTone("Instinct Tone B", 330.0, 12, 128)
-        record("test tones in the library", toneAPath.isNotEmpty(), toneAPath)
-        Thread.sleep(2_000)
-
-        // 1. Home and every page of the home view pager.
-        launchApp()
-        mark("ui-start")
-        val launched = device.hasObject(By.pkg(ctx.packageName).depth(0))
-        assertTrue("the app did not launch", launched)
-        record("app launched", launched)
-        // One screenshot per tab, named after the tab, so two runs always pair up the same pages.
-        for (tab in listOf("Songs", "Albums", "Artists", "Genres", "Dates", "Folders", "Playlists")) {
-            if (tapText(tab, 3_000)) {
-                shot("home-$tab")
+    /** The path of an existing test tone, or null. Keeps two test runs from adding duplicates. */
+    private fun existingTone(name: String): String? {
+        ctx.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.TITLE),
+            null, null, null
+        )?.use {
+            while (it.moveToNext()) {
+                val path = it.getString(0) ?: continue
+                if (path.contains(name)) return path
             }
         }
+        return null
+    }
+
+    private fun prepareLibrary(): String {
+        val pathA = existingTone("Instinct Tone A") ?: writeTone("Instinct Tone A", 220.0, 12, 120)
+        existingTone("Instinct Tone B") ?: writeTone("Instinct Tone B", 330.0, 12, 128)
+        Thread.sleep(2_000)
+        record("test tones in the library", pathA.isNotEmpty(), pathA)
+        return pathA
+    }
+
+    // ---------------------------------------------------------------- run 1: screens
+
+    @Test
+    fun screenshotTour() {
+        try {
+            prepareLibrary()
+            launchApp()
+            val launched = device.hasObject(By.pkg(ctx.packageName).depth(0))
+            record("app launched", launched)
+            assertTrue("the app did not launch", launched)
+            for (tab in listOf("Songs", "Albums", "Artists", "Genres", "Dates", "Folders", "Playlists")) {
+                if (tapText(tab, 3_000)) shot("home-$tab")
+            }
+            device.pressHome()
+            for ((className, name) in SETTINGS_SCREENS) {
+                if (startActivity(className)) {
+                    record("opened $name", true)
+                    shot(name)
+                    device.pressBack()
+                    instr.waitForIdleSync()
+                    Thread.sleep(200)
+                }
+            }
+        } finally {
+            result.appendText(lines.joinToString("\n") + "\n")
+        }
+    }
+
+    // ---------------------------------------------------------------- run 2: the new features
+
+    @Test
+    fun featureDemos() {
+        try {
+            val toneAPath = prepareLibrary()
+            runCrossfadeDemo()
+            runFilterDemo(toneAPath)
+        } finally {
+            result.appendText(lines.joinToString("\n") + "\n")
+        }
+    }
+
+    /**
+     * Shows the crossfade control being used and then the fade it produces: Audio settings, the
+     * Crossfade section, the toggle flipped on, the length slider moved, and then playback with the
+     * full player open while the handover happens.
+     */
+    private fun runCrossfadeDemo() {
+        // Crossfade off first, so the run also proves the fade does not happen when it is off.
+        prefs().edit().putBoolean("crossfade_enabled", false).putInt("crossfade_duration", 4).commit()
+        shell("logcat -c")
+        launchApp()
+        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
+        record("tapped a song", tapText("Instinct Tone A"))
+        Thread.sleep(3_000)
+        val offLog = logcat("Crossfade")
+        record("no crossfade while it is off", !offLog.contains("crossfade started"), offLog.trim())
+
+        // The settings demo, on camera.
+        mark("cf-settings-start")
+        startActivity("org.akanework.gramophone.ui.fragments.settings.AudioSettingsActivity")
+        device.wait(Until.findObject(By.textContains("Crossfade")), 5_000)
+        Thread.sleep(1_000)
+        shot("crossfade-setting-off")
+        val toggled = tapText("Blend the end of a song", 3_000)
+        record("toggled crossfade in the settings UI", toggled,
+            "enabled=${prefs().getBoolean("crossfade_enabled", false)}")
+        Thread.sleep(1_000)
+        shot("crossfade-setting-on")
+        // Drag the length slider to the right, on camera.
+        val sliders = device.findObjects(By.clazz("android.widget.SeekBar"))
+        if (sliders.isNotEmpty()) {
+            val slider = sliders[0]
+            val bounds = slider.visibleBounds
+            device.click(bounds.right - bounds.width / 6, bounds.centerY())
+            instr.waitForIdleSync()
+            Thread.sleep(800)
+        } else {
+            record("found the crossfade length slider", false)
+        }
+        record("crossfade length after dragging", true,
+            "${prefs().getInt("crossfade_duration", -1)} s")
+        shot("crossfade-setting-length")
+        mark("cf-settings-end")
         device.pressHome()
 
-        // 2. Every settings screen, opened directly so the tour does not depend on menu labels.
-        val settings = listOf(
+        // The effect: play, open the full player, and let the handover happen on camera.
+        prefs().edit().putInt("crossfade_duration", 4).commit()
+        shell("logcat -c")
+        launchApp()
+        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
+        tapText("Instinct Tone A")
+        Thread.sleep(2_000)
+        device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
+        instr.waitForIdleSync()
+        Thread.sleep(1_000)
+        mark("crossfade-start")
+        Thread.sleep(13_000)
+        mark("crossfade-end")
+        shot("now-playing-crossfade-on")
+        val onLog = logcat("Crossfade")
+        record("crossfade started with it on", onLog.contains("crossfade started"), onLog.trim())
+        record("crossfade finished", onLog.contains("crossfade finished"))
+        prefs().edit().putBoolean("crossfade_enabled", false).commit()
+    }
+
+    /**
+     * Shows the file filter through its own UI: exclude one song from the song menu, watch it leave
+     * the library, then untick it in the excluded list and watch it come back.
+     */
+    private fun runFilterDemo(toneAPath: String) {
+        launchApp()
+        tapText("Songs", 5_000)
+        val before = songCount(2)
+        record("library loaded", before == 2, "songs: $before")
+
+        mark("filter-start")
+        // Long press the song, then use the new menu entry.
+        val song = device.wait(Until.findObject(By.textContains("Instinct Tone A")), 10_000)
+        if (song != null) {
+            song.longClick()
+            instr.waitForIdleSync()
+            Thread.sleep(700)
+            record("excluded from the song menu", tapText("Exclude from library", 3_000))
+        } else {
+            record("found the song to exclude", false)
+        }
+        val afterExclude = songCount(1)
+        Thread.sleep(1_500)
+        shot("library-with-file-excluded")
+        record(
+            "excluded file left the library", afterExclude == 1,
+            "songs: $afterExclude"
+        )
+
+        // Undo it from the excluded list, which is where he would look for it.
+        startActivity("org.akanework.gramophone.ui.fragments.settings.BlacklistSettingsActivity")
+        Thread.sleep(1_000)
+        shot("excluded-list-with-file")
+        val row = device.wait(Until.findObject(By.textContains("Instinct Tone A")), 5_000)
+        if (row != null) {
+            row.click()
+            instr.waitForIdleSync()
+            record("unticked the file in the excluded list", true)
+        } else {
+            record("found the excluded file in the list", false)
+        }
+        device.pressBack()
+        Thread.sleep(500)
+        launchApp()
+        tapText("Songs", 5_000)
+        val restored = songCount(2)
+        shot("library-after-undo")
+        record("unticking brought the song back", restored == 2, "songs: $restored")
+        mark("filter-end")
+    }
+
+    private companion object {
+        val SETTINGS_SCREENS = listOf(
             "org.akanework.gramophone.ui.fragments.settings.MainSettingsActivity" to "settings-main",
             "org.akanework.gramophone.ui.fragments.settings.AudioSettingsActivity" to "settings-audio",
             "org.akanework.gramophone.ui.fragments.settings.BehaviorSettingsActivity" to "settings-behavior",
@@ -279,95 +435,5 @@ class InstinctUiTourTest {
             "org.akanework.gramophone.ui.fragments.settings.ExperimentalSettingsActivity" to "settings-experimental",
             "org.akanework.gramophone.ui.fragments.settings.AboutSettingsActivity" to "settings-about"
         )
-        for ((className, name) in settings) {
-            if (startActivity(className)) {
-                record("opened $name", true)
-                shot(name)
-                device.pressBack()
-                instr.waitForIdleSync()
-                Thread.sleep(200)
-            }
-        }
-
-        mark("ui-end")
-
-        // 3. Playback: crossfade off first, so the same run proves the difference.
-        prefs().edit()
-            .putBoolean("crossfade_enabled", false)
-            .putInt("crossfade_duration", 4)
-            .commit()
-        shell("logcat -c")
-        launchApp()
-        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
-        shot("home-with-test-tones")
-        val played = tapText("Instinct Tone A")
-        record("tapped a song", played)
-        Thread.sleep(3_000)
-        shot("now-playing-crossfade-off")
-        val offLog = logcat("Crossfade")
-        record("no crossfade while it is off", !offLog.contains("crossfade started"), offLog.trim())
-
-        // 4. Crossfade on: a 12 s tone with a 4 s fade must log a fade before the song ends.
-        shell("logcat -c")
-        prefs().edit()
-            .putBoolean("crossfade_enabled", true)
-            .putInt("crossfade_duration", 4)
-            .commit()
-        Thread.sleep(1_000)
-        launchApp()
-        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
-        tapText("Instinct Tone A")
-        Thread.sleep(2_000)
-        // Open the full player so the clip shows the song changing while the fade runs.
-        device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
-        instr.waitForIdleSync()
-        Thread.sleep(1_000)
-        mark("crossfade-start")
-        Thread.sleep(13_000)
-        mark("crossfade-end")
-        shot("now-playing-crossfade-on")
-        val onLog = logcat("Crossfade")
-        record("crossfade started with it on", onLog.contains("crossfade started"), onLog.trim())
-        record("crossfade finished", onLog.contains("crossfade finished"), "")
-
-        // 5. Library filter: excluding one file must drop it from the library.
-        prefs().edit().putBoolean("crossfade_enabled", false).commit()
-        // Show the library itself, so the recording shows the song disappearing.
-        launchApp()
-        tapText("Songs", 5_000)
-        val app = ctx.applicationContext as GramophoneApplication
-        val before = runCatching {
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeout(60_000) {
-                    app.reader.songListFlow.first { it != null }!!.size
-                }
-            }
-        }.getOrElse { -1 }
-        record("library loaded", before >= 0, "songs before filter: $before")
-        if (before > 0 && toneAPath.isNotEmpty()) {
-            Thread.sleep(1_500)
-            mark("filter-start")
-            prefs().edit()
-                .putStringSet("folderFilter", setOf(toneAPath))
-                .commit()
-            val after = runCatching {
-                kotlinx.coroutines.runBlocking {
-                    kotlinx.coroutines.withTimeout(60_000) {
-                        app.reader.songListFlow.first { it != null && it.size == before - 1 }!!.size
-                    }
-                }
-            }.getOrElse { -1 }
-            record(
-                "excluding a file drops it from the library",
-                after == before - 1,
-                "before $before, after $after"
-            )
-            shot("library-with-file-excluded")
-            Thread.sleep(2_500)
-            prefs().edit().putStringSet("folderFilter", setOf()).commit()
-            Thread.sleep(2_500)
-            shot("library-after-undo")
-            mark("filter-end")
-        }
     }
 }
