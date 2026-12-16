@@ -332,6 +332,9 @@ class InstinctUiTourTest {
 
         // 5. Library filter: excluding one file must drop it from the library.
         prefs().edit().putBoolean("crossfade_enabled", false).commit()
+        // Show the library itself, so the recording shows the song disappearing.
+        launchApp()
+        tapText("Songs", 5_000)
         val app = ctx.applicationContext as GramophoneApplication
         val before = runCatching {
             kotlinx.coroutines.runBlocking {
@@ -342,6 +345,7 @@ class InstinctUiTourTest {
         }.getOrElse { -1 }
         record("library loaded", before >= 0, "songs before filter: $before")
         if (before > 0 && toneAPath.isNotEmpty()) {
+            Thread.sleep(1_500)
             mark("filter-start")
             prefs().edit()
                 .putStringSet("folderFilter", setOf(toneAPath))
@@ -358,7 +362,11 @@ class InstinctUiTourTest {
                 after == before - 1,
                 "before $before, after $after"
             )
+            shot("library-with-file-excluded")
+            Thread.sleep(2_500)
             prefs().edit().putStringSet("folderFilter", setOf()).commit()
+            Thread.sleep(2_500)
+            shot("library-after-undo")
             mark("filter-end")
         }
     }

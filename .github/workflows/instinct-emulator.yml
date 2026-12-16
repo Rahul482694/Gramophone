@@ -66,6 +66,7 @@ jobs:
       - name: Cut short clips out of the recording
         if: always()
         run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ls -la out/ || true
           if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
             python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
@@ -150,6 +151,7 @@ jobs:
       - name: Cut short clips out of the recording
         if: always()
         run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ls -la out/ || true
           if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
             python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
