@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  emulator:
+  # The fork: the build that has the new features.
+  fork:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,8 +15,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -33,7 +33,7 @@ jobs:
       - name: Build app and test APKs
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 
-      - name: Run the tour on an emulator
+      - name: Run the tour
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -43,15 +43,86 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
           script: |
-            set -x
-            APP=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-            TEST=$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)
-            adb install -r "$APP"
-            adb install -r "$TEST"
+            adb install -r "$(ls app/build/outputs/apk/debug/*.apk | head -1)"
+            adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest \
-              org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
+            mkdir -p out
+            adb root || true
+            sleep 3
+            adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
+            adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
+            adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
+            echo "===== result.txt ====="
+            cat out/result.txt || echo "no result.txt"
+            echo "===== screenshots ====="
+            ls -la out/screens || true
+            echo "===== crossfade log ====="
+            cat out/logcat.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fork-screens
+          path: out
+          if-no-files-found: warn
+
+  # Unmodified upstream beta, with only the tour added, so the two can be compared.
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fork
+
+      - uses: actions/checkout@v4
+        with:
+          repository: FoedusProgramme/Gramophone
+          ref: beta
+          path: upstream
+          fetch-depth: 1
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Add only the test harness to upstream
+        run: |
+          mkdir -p upstream/app/src/androidTest
+          cp -r fork/app/src/androidTest/java upstream/app/src/androidTest/
+          python3 fork/.github/scripts/patch-harness.py upstream/app/build.gradle.kts
+          echo releaseType=CI > upstream/package.properties
+          git -C upstream status --short | head -20
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build app and test APKs
+        working-directory: upstream
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+
+      - name: Run the same tour on upstream
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
+          script: |
+            adb install -r "$(ls upstream/app/build/outputs/apk/debug/*.apk | head -1)"
+            adb install -r "$(ls upstream/app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
+            adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
+            adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
+            adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
             mkdir -p out
             adb root || true
             sleep 3
@@ -59,17 +130,42 @@ jobs:
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
-            echo "===== screenshots ====="
-            ls -la out/screens || true
-            adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
-            echo "===== crossfade log ====="
-            cat out/logcat.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-screens
+          name: baseline-screens
+          path: out
+          if-no-files-found: warn
+
+  # Screen by screen comparison: any difference on an existing screen is a bug.
+  compare:
+    needs: [ fork, baseline ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: baseline-screens
+          path: baseline
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-screens
+          path: fork
+
+      - name: Compare screenshots
+        run: |
+          pip install --quiet pillow numpy
+          python3 .github/scripts/compare-screens.py baseline/screens fork/screens diff | tee comparison.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-comparison
           path: |
-            out
-            instrument.log
+            comparison.txt
+            diff
           if-no-files-found: warn
