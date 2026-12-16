@@ -104,6 +104,14 @@ class InstinctUiTourTest {
      * the clips from these marks: a background screenrecord started from inside the app's shell
      * dies with the shell, so the recording has to come from outside.
      */
+    /** Waits until the recording has [seconds] of audio in it, or a minute and a half has gone by. */
+    private fun waitForCapture(seconds: Double, timeoutMs: Long = 90_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (AudioCapture.positionSeconds < seconds && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+        }
+    }
+
     private fun mark(name: String) {
         lines.add("TIME ${System.currentTimeMillis()} $name")
     }
@@ -391,12 +399,12 @@ class InstinctUiTourTest {
         val capture = File(ctx.cacheDir, "crossfade-capture.wav")
         AudioCapture.start(capture, 44100)
         tapText("Instinct Tone A")
-        Thread.sleep(2_000)
+        waitForCapture(2.0)
         device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
         instr.waitForIdleSync()
         Thread.sleep(1_000)
         mark("crossfade-start")
-        Thread.sleep(13_000)
+        waitForCapture(AudioCapture.positionSeconds + 13.0)
         mark("crossfade-end")
         AudioCapture.stop()
         record(
@@ -467,13 +475,16 @@ class InstinctUiTourTest {
         val file = File(ctx.cacheDir, "$name.wav")
         AudioCapture.start(file, 44100)
         tapText(first)
-        Thread.sleep(firstMillis)
+        // The test waits for the recording to reach a length, not for the clock to pass: on this
+        // emulator a 6 second sleep can cover a minute of audio, and then the second track lands
+        // past the end of the capture and there is no handover in the file at all.
+        waitForCapture(firstMillis / 1000.0)
         tapText(second)
         // Where the handover sits in the recording, so the analysis looks there instead of at
-        // whatever loud moment the music happens to have. The capture's own position is used, not
-        // the wall clock: the two drift apart when the emulator stalls the audio thread.
-        lines.add("HANDOVER $name ${AudioCapture.positionSeconds}")
-        Thread.sleep(secondMillis)
+        // whatever loud moment the music happens to have.
+        val handover = AudioCapture.positionSeconds
+        lines.add("HANDOVER $name $handover")
+        waitForCapture(handover + secondMillis / 1000.0)
         AudioCapture.stop()
         record(
             "captured $name",
