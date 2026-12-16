@@ -104,14 +104,6 @@ class InstinctUiTourTest {
      * the clips from these marks: a background screenrecord started from inside the app's shell
      * dies with the shell, so the recording has to come from outside.
      */
-    /** Waits until the recording has [seconds] of audio in it, or a minute and a half has gone by. */
-    private fun waitForCapture(seconds: Double, timeoutMs: Long = 90_000) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (AudioCapture.positionSeconds < seconds && System.currentTimeMillis() < deadline) {
-            Thread.sleep(100)
-        }
-    }
-
     private fun mark(name: String) {
         lines.add("TIME ${System.currentTimeMillis()} $name")
     }
@@ -456,6 +448,14 @@ class InstinctUiTourTest {
         // The same two tones with it on: the jump between them has to shrink.
         recordCapture("capture-normalisation-on")
         prefs().edit().putBoolean("loudness_normalization", false).commit()
+    }
+
+    /** Waits until the recording has [seconds] of audio in it, or a minute and a half has gone by. */
+    private fun waitForCapture(seconds: Double, timeoutMs: Long = 90_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (AudioCapture.positionSeconds < seconds && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+        }
     }
 
     private fun recordCapture(name: String) {
