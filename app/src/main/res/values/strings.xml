@@ -283,6 +283,14 @@
     <string name="settings_category_basic_info">Basic info</string>
     <!-- Settings category label for misc -->
     <string name="settings_category_misc">Misc</string>
+    <!-- Settings category and switch for crossfade playback -->
+    <string name="settings_crossfade">Crossfade</string>
+    <!-- Subtext of the crossfade switch -->
+    <string name="settings_crossfade_summary">Blend the end of a song into the start of the next one</string>
+    <!-- Title of the crossfade length slider -->
+    <string name="settings_crossfade_duration">Crossfade length (seconds)</string>
+    <!-- Explanation shown under the crossfade settings -->
+    <string name="settings_crossfade_desc">Both songs play at the same time while the fade runs, so the next one starts before the current one ends. The length is capped at half a song, so very short songs are not faded.</string>
     <!-- Settings category label for filtering songs (blacklist and minimum length) -->
     <string name="settings_category_filters">Filters</string>
     <!-- Settings category label for appearance settings that apply to whole app -->

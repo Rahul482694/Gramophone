@@ -122,6 +122,7 @@ import org.akanework.gramophone.logic.utils.AfFormatTracker
 import org.akanework.gramophone.logic.utils.AudioTrackInfo
 import org.akanework.gramophone.logic.utils.BtCodecInfo
 import org.akanework.gramophone.logic.utils.CircularShuffleOrder
+import org.akanework.gramophone.logic.utils.CrossfadeController
 import org.akanework.gramophone.logic.utils.Flags
 import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.LrcUtils.LrcParserOptions
@@ -224,6 +225,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private var lastSentNotificationLyric: String? = null
     private lateinit var afFormatTracker: AfFormatTracker
     private lateinit var rgAp: ReplayGainAudioProcessor
+    private lateinit var crossfade: CrossfadeController
     private var rgMode = 0 // 0 = disabled, 1 = track, 2 = album, 3 = smart
     private var updatedLyricAtLeastOnce = false
     private val downstreamFormat = hashSetOf<Pair<Any, Pair<Int, Format>>>()
@@ -463,6 +465,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         player.exoPlayer.addAnalyticsListener(afFormatTracker)
         player.exoPlayer.addAnalyticsListener(this)
         player.exoPlayer.setShuffleOrder(CircularShuffleOrder(player, 0, 0, Random.nextLong()))
+        crossfade = CrossfadeController(prefs, player.exoPlayer) { createCrossfadePlayer() }
+        crossfade.start()
         lastPlayedManager = LastPlayedManager(this, player)
         lastPlayedManager.allowSavingState = false
         libraryTreeLoader = LibraryTreeLoader(
@@ -812,12 +816,48 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
     // When destroying, we should release server side player
     // alongside with the mediaSession.
+    /**
+     * Builds the second player used for the tail of a crossfade. It is a copy of the primary
+     * player's configuration with its own ReplayGain processor, it never takes audio focus and it
+     * is not attached to the MediaSession, so only the primary player drives the queue and the UI.
+     */
+    private fun createCrossfadePlayer(): ExoPlayer {
+        val fadeRgAp = ReplayGainAudioProcessor()
+        return ExoPlayer.Builder(
+            this,
+            GramophoneRenderFactory(this, fadeRgAp, {}, {})
+                .setEnableHighResolutionPcmOutput(true)
+                .setEnableDecoderFallback(true)
+                .setEnableAudioOutputPlaybackParameters(true)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+            GramophoneMediaSourceFactory(
+                DefaultDataSource.Factory(this),
+                GramophoneExtractorsFactory().also {
+                    it.setConstantBitrateSeekingEnabled(true)
+                    it.setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
+                })
+        )
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(), false
+            )
+            .setHandleAudioBecomingNoisy(false)
+            .setTrackSelector(DefaultTrackSelector(this))
+            .setPlaybackLooper(internalPlaybackThread.looper)
+            .build()
+    }
+
     override fun onDestroy() {
         Log.i(TAG, "+onDestroy()")
         instanceForWidgetAndLyricsOnly = null
         unregisterReceiver(seekReceiver)
         unregisterReceiver(btReceiver)
         prefs.unregisterOnSharedPreferenceChangeListener(this)
+        if (this::crossfade.isInitialized) crossfade.stop()
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE
         lastPlayedManager.save()
         scope.cancel()
@@ -910,6 +950,12 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         var restart = false
+        if (this::crossfade.isInitialized && (key == null ||
+                    key == CrossfadeController.KEY_ENABLED ||
+                    key == CrossfadeController.KEY_DURATION)
+        ) {
+            crossfade.reloadPrefs()
+        }
         if (key == null || key == "notification_lyrics" || key == "status_bar_lyrics") {
             scheduleSendingLyrics(false)
             endedWorkaroundPlayer?.updateLyricNow()

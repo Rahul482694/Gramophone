@@ -1,0 +1,220 @@
+/*
+ *     Copyright (C) 2026 Rahul Bishnoi
+ *
+ *     Gramophone is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     Gramophone is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.akanework.gramophone.logic.utils
+
+import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.Log
+import androidx.media3.exoplayer.ExoPlayer
+
+/**
+ * Drives a crossfade between two ExoPlayers.
+ *
+ * [primary] is the player the MediaSession is attached to and keeps the queue; [createSecondary]
+ * builds a second, independent player that plays the tail of the song that is ending.
+ *
+ * The secondary player is kept loaded with the current song but silent and paused, so when the
+ * fade begins it can start the tail immediately instead of waiting for a prepare. At the fade
+ * point the primary seeks to the next song and both volumes are ramped by [CrossfadeEngine] over
+ * the configured fade length.
+ */
+class CrossfadeController(
+    private val prefs: SharedPreferences,
+    private val primary: ExoPlayer,
+    private val createSecondary: () -> ExoPlayer
+) {
+    companion object {
+        const val KEY_ENABLED = "crossfade_enabled"
+        const val KEY_DURATION = "crossfade_duration"
+        const val DEFAULT_DURATION_SECONDS = 6
+
+        private const val TICK_MS = 50L
+        private const val TAG = "Crossfade"
+    }
+
+    private val engine = CrossfadeEngine()
+    private val handler = Handler(Looper.getMainLooper())
+    private var secondary: ExoPlayer? = null
+    private var mirroredItem: MediaItem? = null
+    private var running = false
+    private var enabled = false
+    private var fadeMs = DEFAULT_DURATION_SECONDS * 1000L
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!running) return
+            try {
+                tick()
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "crossfade tick failed", e)
+            }
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) {
+                startTicker()
+            } else {
+                stopTicker()
+                if (engine.isFading) cancelFade()
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (!engine.isFading) mirrorCurrentItem()
+        }
+    }
+
+    fun start() {
+        reloadPrefs()
+        primary.addListener(listener)
+        if (primary.playWhenReady) startTicker()
+        mirrorCurrentItem()
+    }
+
+    fun stop() {
+        stopTicker()
+        primary.removeListener(listener)
+        engine.reset()
+        secondary?.let {
+            it.pause()
+            it.setVolume(1f)
+        }
+        releaseSecondary()
+    }
+
+    fun reloadPrefs() {
+        enabled = prefs.getBoolean(KEY_ENABLED, false)
+        fadeMs = prefs.getInt(KEY_DURATION, DEFAULT_DURATION_SECONDS)
+            .coerceIn(1, 30) * 1000L
+        if (!enabled) {
+            stopTicker()
+            if (engine.isFading) cancelFade()
+        } else if (primary.playWhenReady) {
+            startTicker()
+            mirrorCurrentItem()
+        }
+    }
+
+    private fun tick() {
+        if (!enabled) return
+        if (engine.isFading && !primary.playWhenReady) {
+            cancelFade()
+            return
+        }
+        if (!engine.isFading && !primary.isPlaying) return
+        val action = engine.tick(
+            nowMs = SystemClock.elapsedRealtime(),
+            positionMs = primary.currentPosition,
+            durationMs = primary.duration,
+            hasNext = primary.hasNextMediaItem(),
+            isPlaying = primary.isPlaying,
+            enabled = enabled,
+            configuredFadeMs = fadeMs
+        )
+        when (action) {
+            is CrossfadeEngine.Action.Start -> beginFade(action.fadeMs)
+            is CrossfadeEngine.Action.Ramp -> {
+                primary.setVolume(action.primaryGain)
+                secondary?.setVolume(action.secondaryGain)
+            }
+
+            CrossfadeEngine.Action.Finish -> endFade()
+            CrossfadeEngine.Action.None -> Unit
+        }
+    }
+
+    private fun beginFade(fadeLengthMs: Long) {
+        val p = secondaryPlayer()
+        if (p.mediaItemCount == 0) {
+            engine.reset()
+            return
+        }
+        val position = primary.currentPosition
+        p.setVolume(0f)
+        p.seekTo(position)
+        p.play()
+        primary.setVolume(0f)
+        if (primary.hasNextMediaItem()) primary.seekToNextMediaItem()
+        if (!primary.playWhenReady) primary.play()
+        Log.i(TAG, "crossfade started at $position ms, ${fadeLengthMs} ms long")
+    }
+
+    private fun endFade() {
+        secondary?.let {
+            it.pause()
+            it.setVolume(0f)
+        }
+        primary.setVolume(1f)
+        mirroredItem = null
+        mirrorCurrentItem()
+    }
+
+    private fun cancelFade() {
+        engine.reset()
+        secondary?.let {
+            it.pause()
+            it.setVolume(0f)
+        }
+        primary.setVolume(1f)
+        mirroredItem = null
+        mirrorCurrentItem()
+    }
+
+    /** Keeps the silent secondary player ready on the song the primary is playing. */
+    private fun mirrorCurrentItem() {
+        if (!enabled) return
+        val item = primary.currentMediaItem ?: return
+        if (mirroredItem == item) return
+        val p = secondaryPlayer()
+        p.setMediaItem(item)
+        p.setVolume(0f)
+        p.prepare()
+        mirroredItem = item
+    }
+
+    private fun secondaryPlayer(): ExoPlayer {
+        secondary?.let { return it }
+        val created = createSecondary()
+        secondary = created
+        return created
+    }
+
+    private fun releaseSecondary() {
+        secondary?.release()
+        secondary = null
+        mirroredItem = null
+    }
+
+    private fun startTicker() {
+        if (running) return
+        running = true
+        handler.post(ticker)
+    }
+
+    private fun stopTicker() {
+        running = false
+        handler.removeCallbacks(ticker)
+    }
+}
