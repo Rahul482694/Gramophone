@@ -128,7 +128,9 @@ class CrossfadeController(
             nowMs = SystemClock.elapsedRealtime(),
             positionMs = primary.currentPosition,
             durationMs = primary.duration,
-            hasNext = primary.hasNextMediaItem(),
+            // With repeat-one the "next" item is the same song, which must not be crossfaded
+            // into itself.
+            hasNext = primary.hasNextMediaItem() && primary.repeatMode != Player.REPEAT_MODE_ONE,
             isPlaying = primary.isPlaying,
             enabled = enabled,
             configuredFadeMs = fadeMs
@@ -156,7 +158,9 @@ class CrossfadeController(
         p.seekTo(position)
         p.play()
         primary.setVolume(0f)
-        if (primary.hasNextMediaItem()) primary.seekToNextMediaItem()
+        if (primary.hasNextMediaItem() && primary.repeatMode != Player.REPEAT_MODE_ONE) {
+            primary.seekToNextMediaItem()
+        }
         if (!primary.playWhenReady) primary.play()
         Log.i(TAG, "crossfade started at $position ms, ${fadeLengthMs} ms long")
     }
