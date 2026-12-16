@@ -1,0 +1,26 @@
+Real music for the acceptance run
+=================================
+
+The normaliser is proved twice: on synthetic tones, which are deterministic and fast, and on real
+recordings, which is what actually plays on a phone. The two recordings below differ in loudness by
+about twelve LUFS, so the handover between them is the same kind of jump his own library has.
+
+Nothing here is committed as audio. The emulator workflow downloads both files from the Internet
+Archive at run time, cuts 15 second excerpts on the runner, pushes them to the emulator and throws
+them away with the job. Only this file, the urls and the expected loudness live in the repo.
+
+Quiet: On The Sunny Side Of Life (Fox Trot), Majestic Dance Orchestra, Banner 15950, 1925-05-01.
+  https://archive.org/details/majestic-dance-orchestra-on-the-sunny-side-of-life-fox-trot-banner-15950-1557-b
+  From the Great 78 Project (collection 78rpm). Published in the United States in 1925, so it is in
+  the public domain there; the item carries no separate licence statement.
+  Excerpt level: about -25.6 LUFS.
+
+Loud: Stars and Stripes Forever, 1908.
+  https://archive.org/details/ind-665
+  From the Great 78 Project (collections 78rpm and cylindertransfer), licensed
+  CC BY-NC-SA 3.0 US (http://creativecommons.org/licenses/by-nc-sa/3.0/us/). Attribution: Internet
+  Archive item ind-665. Used here only inside a non-commercial test run and never redistributed.
+  Excerpt level: about -13.1 LUFS.
+
+His own two tracks, if he ever shares them, take precedence: set the repo secrets
+INSTINCT_MUSIC_QUIET_URL and INSTINCT_MUSIC_LOUD_URL and the same job uses those instead.

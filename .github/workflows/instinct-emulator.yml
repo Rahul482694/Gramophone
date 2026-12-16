@@ -26,17 +26,15 @@ jobs:
 
       - name: Fetch the real music for the acceptance run
         env:
-          QUIET_URL: ${{ secrets.INSTINCT_MUSIC_QUIET_URL }}
-          LOUD_URL: ${{ secrets.INSTINCT_MUSIC_LOUD_URL }}
+          QUIET_URL_OVERRIDE: ${{ secrets.INSTINCT_MUSIC_QUIET_URL }}
+          LOUD_URL_OVERRIDE: ${{ secrets.INSTINCT_MUSIC_LOUD_URL }}
         run: |
           mkdir -p real-music
-          if [ -z "$QUIET_URL" ] || [ -z "$LOUD_URL" ]; then
-            echo "no real music urls in this repo, the acceptance run will skip"
-            exit 0
-          fi
+          QUIET_URL="${QUIET_URL_OVERRIDE:-https://archive.org/download/majestic-dance-orchestra-on-the-sunny-side-of-life-fox-trot-banner-15950-1557-b/Majestic%20Dance%20Orchestra%20-%20On%20The%20Sunny%20Side%20Of%20Life%20%28Fox%20Trot%29%20-%20Banner%2015950%2C%201557-B%20-%20May%201%2C%201925.flac}"
+          LOUD_URL="${LOUD_URL_OVERRIDE:-https://archive.org/download/ind-665/ind-665.flac}"
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          curl -sSL --fail -o real-music/quiet.flac "$QUIET_URL"
-          curl -sSL --fail -o real-music/loud.flac "$LOUD_URL"
+          curl -sSL --fail --retry 3 -o real-music/quiet.flac "$QUIET_URL"
+          curl -sSL --fail --retry 3 -o real-music/loud.flac "$LOUD_URL"
           for pair in quiet:instinct-quiet loud:instinct-loud; do
             src="${pair%%:*}"; out="${pair##*:}"
             ffmpeg -hide_banner -loglevel error -y -ss 32 -t 15 -i "real-music/$src.flac" \
