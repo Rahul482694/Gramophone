@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Cuts short clips out of the emulator's screen recording.
+
+Usage: cut-clips.py RESULT_TXT RECORDING_MP4 RECORDING_START_EPOCH_MS OUT_DIR
+
+The tour writes TIME <epoch ms> <marker> lines into result.txt. This cuts one short
+clip per interesting stretch, scaled down so it can be watched in chat.
+"""
+import os
+import subprocess
+import sys
+
+# name -> (start marker, end marker, seconds of lead in before the start marker)
+CLIPS = {
+    "tour-ui": ("ui-start", "ui-end", 1.0),
+    "tour-crossfade": ("crossfade-start", "crossfade-end", 0.5),
+    "tour-filter": ("filter-start", "filter-end", 0.5),
+}
+
+
+def main():
+    result_txt, recording, start_ms, out_dir = (
+        sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+    )
+    os.makedirs(out_dir, exist_ok=True)
+    marks = {}
+    for line in open(result_txt):
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == "TIME":
+            marks[parts[2]] = int(parts[1])
+
+    if not marks:
+        print("no TIME marks in", result_txt)
+        return 1
+
+    for name, (start_mark, end_mark, lead) in CLIPS.items():
+        if start_mark not in marks or end_mark not in marks:
+            print(f"{name}: missing marks")
+            continue
+        start = max(0.0, (marks[start_mark] - start_ms) / 1000.0 - lead)
+        end = (marks[end_mark] - start_ms) / 1000.0 + 0.5
+        out = os.path.join(out_dir, f"{name}.mp4")
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-ss", f"{start:.2f}", "-to", f"{end:.2f}", "-i", recording,
+            "-vf", "scale=480:-2", "-c:v", "libx264", "-crf", "32",
+            "-preset", "veryfast", "-an", out,
+        ]
+        subprocess.run(cmd, check=False)
+        if os.path.exists(out):
+            print(f"{name}: {start:.1f}s to {end:.1f}s, {os.path.getsize(out)} bytes")
+        else:
+            print(f"{name}: ffmpeg produced nothing ({start:.1f}s to {end:.1f}s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

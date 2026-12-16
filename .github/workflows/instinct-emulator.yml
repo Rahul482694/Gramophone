@@ -43,19 +43,17 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
           script: |
+            mkdir -p out
             adb install -r "$(ls app/build/outputs/apk/debug/*.apk | head -1)"
             adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
+            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             mkdir -p out
             adb root || true
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            adb pull /sdcard/tour-ui.mp4 out/ || true
-            adb pull /sdcard/tour-crossfade.mp4 out/ || true
-            adb pull /sdcard/tour-filter.mp4 out/ || true
             ls -la out/*.mp4 || true
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
@@ -65,18 +63,16 @@ jobs:
             echo "===== crossfade log ====="
             cat out/logcat.txt
 
-      - name: Keep the clips small enough to watch in chat
+      - name: Cut short clips out of the recording
         if: always()
         run: |
-          for f in out/*.mp4; do
-            [ -e "$f" ] || continue
-            size=$(stat -c%s "$f")
-            echo "$f is $size bytes"
-            if [ "$size" -gt 8000000 ]; then
-              ffmpeg -y -loglevel error -i "$f" -vf scale=480:-2 -c:v libx264 -crf 32 -preset veryfast -an "${f%.mp4}-small.mp4" && mv "${f%.mp4}-small.mp4" "$f"
-              echo "shrunk to $(stat -c%s "$f") bytes"
-            fi
-          done
+          ls -la out/ || true
+          if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
+            python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
+            rm -f out/tour.mp4
+          else
+            echo "no recording to cut"
+          fi
           ls -la out/*.mp4 || true
 
       - uses: actions/upload-artifact@v4
@@ -136,35 +132,31 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
           script: |
+            mkdir -p out
             adb install -r "$(ls upstream/app/build/outputs/apk/debug/*.apk | head -1)"
             adb install -r "$(ls upstream/app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
+            (adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &) ; adb shell date +%s | sed 's/$/000/' > out-recording-start.txt ; sleep 2 ; adb shell am instrument -w -e class org.akanework.gramophone.InstinctUiTourTest org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true ; adb shell pkill -INT screenrecord || true ; sleep 4 ; adb pull /sdcard/tour.mp4 out/tour.mp4 || true
             mkdir -p out
             adb root || true
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            adb pull /sdcard/tour-ui.mp4 out/ || true
-            adb pull /sdcard/tour-crossfade.mp4 out/ || true
-            adb pull /sdcard/tour-filter.mp4 out/ || true
             ls -la out/*.mp4 || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
 
-      - name: Keep the clips small enough to watch in chat
+      - name: Cut short clips out of the recording
         if: always()
         run: |
-          for f in out/*.mp4; do
-            [ -e "$f" ] || continue
-            size=$(stat -c%s "$f")
-            echo "$f is $size bytes"
-            if [ "$size" -gt 8000000 ]; then
-              ffmpeg -y -loglevel error -i "$f" -vf scale=480:-2 -c:v libx264 -crf 32 -preset veryfast -an "${f%.mp4}-small.mp4" && mv "${f%.mp4}-small.mp4" "$f"
-              echo "shrunk to $(stat -c%s "$f") bytes"
-            fi
-          done
+          ls -la out/ || true
+          if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
+            python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
+            rm -f out/tour.mp4
+          else
+            echo "no recording to cut"
+          fi
           ls -la out/*.mp4 || true
 
       - uses: actions/upload-artifact@v4

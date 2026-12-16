@@ -99,7 +99,7 @@ class InstinctUiTourTest {
 
     private fun shot(name: String) {
         instr.waitForIdleSync()
-        Thread.sleep(700)
+        Thread.sleep(500)
         val bmp: Bitmap = instr.uiAutomation.takeScreenshot()
         val index = (++shotIndex).toString().padStart(2, '0')
         val base = File(outDir, "${index}-$name")
@@ -118,7 +118,7 @@ class InstinctUiTourTest {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             ctx.startActivity(intent)
-            device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 10_000)
+            device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 5_000)
             true
         } catch (e: Exception) {
             record("open $className", false, e.message ?: "")
@@ -217,17 +217,13 @@ class InstinctUiTourTest {
     private fun prefs() = PreferenceManager.getDefaultSharedPreferences(ctx)
 
     /**
-     * Records the screen while the interesting part happens. Each clip is short and scaled down
-     * so it can be watched in chat instead of pulling a huge file.
+     * Notes the wall clock time of a stretch of the tour. The workflow records the screen for the
+     * whole run and cuts the clips from these marks, which is the only way to get video out of an
+     * emulator reliably: a background screenrecord started from inside the app's shell dies with
+     * the shell.
      */
-    private fun startRecording(name: String) {
-        shell("nohup screenrecord --size 540x1200 --bit-rate 1500000 --time-limit 120 /sdcard/$name.mp4 >/dev/null 2>&1 &")
-        Thread.sleep(1500)
-    }
-
-    private fun stopRecording() {
-        shell("pkill -INT screenrecord")
-        Thread.sleep(2500)
+    private fun mark(name: String) {
+        lines.add("TIME ${System.currentTimeMillis()} $name")
     }
 
     private fun tapText(text: String, timeoutMs: Long = 5_000): Boolean {
@@ -258,7 +254,7 @@ class InstinctUiTourTest {
 
         // 1. Home and every page of the home view pager.
         launchApp()
-        startRecording("tour-ui")
+        mark("ui-start")
         val launched = device.hasObject(By.pkg(ctx.packageName).depth(0))
         assertTrue("the app did not launch", launched)
         record("app launched", launched)
@@ -289,11 +285,11 @@ class InstinctUiTourTest {
                 shot(name)
                 device.pressBack()
                 instr.waitForIdleSync()
-                Thread.sleep(300)
+                Thread.sleep(200)
             }
         }
 
-        stopRecording()
+        mark("ui-end")
 
         // 3. Playback: crossfade off first, so the same run proves the difference.
         prefs().edit()
@@ -302,7 +298,7 @@ class InstinctUiTourTest {
             .commit()
         shell("logcat -c")
         launchApp()
-        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 20_000)
+        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
         shot("home-with-test-tones")
         val played = tapText("Instinct Tone A")
         record("tapped a song", played)
@@ -319,16 +315,16 @@ class InstinctUiTourTest {
             .commit()
         Thread.sleep(1_000)
         launchApp()
-        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 20_000)
+        device.wait(Until.hasObject(By.textContains("Instinct Tone")), 15_000)
         tapText("Instinct Tone A")
         Thread.sleep(2_000)
         // Open the full player so the clip shows the song changing while the fade runs.
         device.findObject(By.res(ctx.packageName, "player_layout"))?.click()
         instr.waitForIdleSync()
         Thread.sleep(1_000)
-        startRecording("tour-crossfade")
+        mark("crossfade-start")
         Thread.sleep(13_000)
-        stopRecording()
+        mark("crossfade-end")
         shot("now-playing-crossfade-on")
         val onLog = logcat("Crossfade")
         record("crossfade started with it on", onLog.contains("crossfade started"), onLog.trim())
@@ -346,7 +342,7 @@ class InstinctUiTourTest {
         }.getOrElse { -1 }
         record("library loaded", before >= 0, "songs before filter: $before")
         if (before > 0 && toneAPath.isNotEmpty()) {
-            startRecording("tour-filter")
+            mark("filter-start")
             prefs().edit()
                 .putStringSet("folderFilter", setOf(toneAPath))
                 .commit()
@@ -363,7 +359,7 @@ class InstinctUiTourTest {
                 "before $before, after $after"
             )
             prefs().edit().putStringSet("folderFilter", setOf()).commit()
-            stopRecording()
+            mark("filter-end")
         }
     }
 }
