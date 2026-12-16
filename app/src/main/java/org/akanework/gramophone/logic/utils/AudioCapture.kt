@@ -215,16 +215,15 @@ class CaptureAudioProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
-    override fun queueInputBuffer(inputBuffer: ByteBuffer): Boolean {
-        if (!inputBuffer.hasRemaining()) return false
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!inputBuffer.hasRemaining()) return
         val size = inputBuffer.remaining()
-        val out = replaceOutputBuffer(size)
-        out.put(inputBuffer)
-        out.flip()
+        val output = replaceOutputBuffer(size)
+        output.put(inputBuffer)
+        output.flip()
         val copy = ByteArray(size)
-        out.duplicate().get(copy)
+        output.duplicate().get(copy)
         AudioCapture.submit(copy, inputAudioFormat, SystemClock.elapsedRealtime())
-        return true
     }
 
     override fun onReset() {
