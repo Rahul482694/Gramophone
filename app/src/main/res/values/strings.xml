@@ -274,11 +274,11 @@
     <!-- Toggle in behavior settings to make app start playing music when opening it. Subtitle -->
     <string name="settings_play_on_launch_summary">Play music on launch</string>
     <!-- Window title of submenu in behavior settings to exclude songs that are in specific folders -->
-    <string name="settings_blacklist">Excluded</string>
+    <string name="settings_blacklist">Blacklist</string>
     <!-- Toggle in behavior settings to exclude songs that are in specific folders. Subtext -->
-    <string name="settings_blacklist_folder_summary">Keep folders out of the library, or allow only the folders you pick</string>
+    <string name="settings_blacklist_folder_summary">Filter songs from certain folders</string>
     <!-- Toggle in behavior settings to exclude songs that are in specific folders. Title -->
-    <string name="settings_blacklist_folder">Excluded folders and files</string>
+    <string name="settings_blacklist_folder">Blacklist folders</string>
     <!-- Used in about screen to show basic info about app (version, APK source, etc) -->
     <string name="settings_category_basic_info">Basic info</string>
     <!-- Settings category label for misc -->
@@ -1225,7 +1225,7 @@
     <!-- Notification channel for errors while the app is closed -->
     <string name="error_in_bg">Errors occurring in the background</string>
     <!-- Tab in blacklist menu in behavior settings for configuring whitelist -->
-    <string name="settings_whitelist">Only these</string>
+    <string name="settings_whitelist">Whitelist</string>
     <!-- Song menu entry that hides one file from the library -->
     <string name="exclude_from_library">Exclude from library</string>
     <!-- Shown after a file was excluded from the library -->

@@ -262,15 +262,11 @@ class InstinctUiTourTest {
         val launched = device.hasObject(By.pkg(ctx.packageName).depth(0))
         assertTrue("the app did not launch", launched)
         record("app launched", launched)
-        shot("home-page-1")
-        for (page in 2..6) {
-            device.swipe(
-                device.displayWidth / 2, device.displayHeight / 2,
-                device.displayWidth / 8, device.displayHeight / 2, 20
-            )
-            instr.waitForIdleSync()
-            Thread.sleep(500)
-            shot("home-page-$page")
+        // One screenshot per tab, named after the tab, so two runs always pair up the same pages.
+        for (tab in listOf("Songs", "Albums", "Artists", "Genres", "Dates", "Folders", "Playlists")) {
+            if (tapText(tab, 3_000)) {
+                shot("home-$tab")
+            }
         }
         device.pressHome()
 
