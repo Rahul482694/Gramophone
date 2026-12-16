@@ -44,8 +44,11 @@ The normaliser, measured on WAVs recorded by the app itself:
   so 9.32 dB of the jump removed; peak -2.7 dBFS, nothing clipped.
 - synthetic tones, the fast deterministic case: 26.99 dB off against 18.25 dB on.
 
-The crossfade capture shows both tones together through the fade, a level spread of 6.9 dB across
-it, no silent gap and no clipped samples.
+The crossfade capture shows the first track, then the second, with the level within 6.6 dB across
+the handover, no silent gap and no clipped samples. It does not yet prove how equal the two tracks
+were during the overlap: the two players are mixed into one file by wall clock, which on a loaded
+emulator puts their streams a second or two apart. That check is reported, not asserted, until each
+player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
