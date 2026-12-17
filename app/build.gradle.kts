@@ -104,7 +104,7 @@ android {
         applicationId = appIdOverride ?: "io.github.rahul482694.gramophone"
         minSdk = 23
         targetSdk = 37
-        versionCode = 24
+        versionCode = 25
         versionName = "1.1.2"
         if (releaseType != "Release" || vnos != null) {
             // by default the git commit hash is appended for non-release builds, however overrides

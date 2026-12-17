@@ -28,9 +28,9 @@ The emulator jobs now carry a 40 minute ceiling, because a hung emulator otherwi
 hour on the runner's default.
 
 Where the work stands: the app is his now (its own application id, namespace and source package, his
-name in About), Pixeldrain plays real music from his drive on the emulator, GoFile's client is
-written and waits on his account id, and the next step is a signed release APK he can install. The
-exact next step is the last line of "Next" below.
+name in About), Pixeldrain plays real music from his drive on the emulator, a signed release APK is
+published on the releases page for him to install, and GoFile's client is written and waits on his
+account id. The exact next step is the last line of "Next" below.
 
 ## Done and committed
 
@@ -71,6 +71,14 @@ exact next step is the last line of "Next" below.
   About screen carries "Rahul Bishnoi / Author of this build" and one plain credit line for the base
   ("Built on Gramophone / Based on FoedusProgramme/Gramophone, under the GPL-3.0"). The GPL-3.0
   licence file and every upstream copyright header stay exactly as they were.
+- **The release he installs.** `.github/workflows/instinct-release.yml`, cut by pushing a
+  `release-*` tag: it signs `assembleRelease` with the keystore in repo secrets, prints the badging
+  and the certificate, then installs that exact APK on an emulator and opens the library, settings,
+  About, the cloud drives screen and the audio settings by name, failing on any `FATAL EXCEPTION`
+  (`.github/scripts/release-smoke.sh`). Only then does it create the GitHub release. The first one
+  is `release-20261217-2144`: version 1.1.2-rahul.1, versionCode 24, 13.3 MB, four ABIs, and every
+  screen opened with no crash. The next build carries versionCode 25 so it updates that one instead
+  of failing to install over it.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
   can be cut into short clips. A baseline job runs the same screen tour on unmodified upstream and
@@ -153,19 +161,13 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
-0. A signed release APK he can install, published as a GitHub release on this fork:
-   `.github/workflows/instinct-release.yml`, started by hand (`workflow_dispatch`). Release builds
-   need a keystore that outlives the runner, so one was generated once and kept in repo secrets
-   (`RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
-   `RELEASE_KEY_PASSWORD`); the build job decodes it, signs `assembleRelease` with it, prints the
-   badging and the certificate, and uploads the APK. A release build is minified and shrunk, which
-   is where a screen that inflates a custom view can die while the debug build is fine, so the
-   `smoke` job installs that exact file on an emulator, opens the library, the settings, About, the
-   cloud drives screen and the audio settings by name, and fails on any `FATAL EXCEPTION` in the log
-   (`.github/scripts/release-smoke.sh`). Only then does the `publish` job create the release with
-   the install notes. The direct link and the notes go to main for him.
-1. GoFile: once his account id arrives, the settings row asks for it as well as the token, the
+0. GoFile: once his account id arrives, the settings row asks for it as well as the token, the
    account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
+   A GoFile token cannot name its own account (`/accounts/{token}` is 403, `/contents/root` is 401,
+   and posting an account with the token mints a fresh guest), which is why the id is needed.
+1. The release build's cloud playback is not proven yet: the tour runs against the debug build, and
+   the release smoke only opens screens. Running the Pixeldrain playback on a release APK would
+   close that gap.
 2. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
