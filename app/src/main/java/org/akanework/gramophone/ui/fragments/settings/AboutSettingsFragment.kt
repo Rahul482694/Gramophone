@@ -76,6 +76,12 @@ class AboutSettingsFragment : BasePreferenceFragment() {
             val aboutTextView = rootView.findViewById<TextView>(R.id.about_text)!!
             aboutTextView.text = requireContext()
                 .getString(R.string.opensource_info, "© 2023-2026 AkaneTan, nift4 and contributors")
+        } else if (preference.key == "app_credit") {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_app_credit)
+                .setMessage(R.string.settings_app_credit_detail)
+                .setPositiveButton(android.R.string.ok) { _, _ -> }
+                .show()
         } else if (preference.key == "contributors") {
             startActivity(ContributorsSettingsActivity::class.java)
         } else if (preference.key == "package_type") {

@@ -280,6 +280,11 @@
     <!-- Toggle in behavior settings to exclude songs that are in specific folders. Title -->
     <string name="settings_blacklist_folder">Blacklist folders</string>
     <!-- Used in about screen to show basic info about app (version, APK source, etc) -->
+    <string name="settings_app_author">Rahul Bishnoi</string>
+    <string name="settings_app_author_summary">Author of this build</string>
+    <string name="settings_app_credit">Built on Gramophone</string>
+    <string name="settings_app_credit_summary">Based on FoedusProgramme/Gramophone, under the GPL-3.0</string>
+    <string name="settings_app_credit_detail">This player is Rahul Bishnoi's build of Gramophone, which FoedusProgramme maintains at github.com/FoedusProgramme/Gramophone. The original is free software under the GNU General Public License v3; this build keeps that licence and the copyright notices of everyone who wrote the code it is built on.</string>
     <string name="settings_category_basic_info">Basic info</string>
     <!-- Settings entry and screen for the cloud drives -->
     <string name="settings_cloud_drives">Cloud drives</string>
