@@ -353,6 +353,81 @@ class InstinctUiTourTest {
         }
     }
 
+    // ---------------------------------------------------------------- run 5: the cloud drive alone
+
+    /**
+     * The Pixeldrain drive on its own, so the screen recording can be cut to just that stretch: the
+     * key typed into its row, the row answering with the account that key belongs to, the files the
+     * drive returns, and a track playing straight from the drive with nothing downloaded first.
+     */
+    @Test
+    fun cloudTour() {
+        try {
+            val key = InstrumentationRegistry.getArguments().getString("pixeldrainKey").orEmpty()
+            record("drive key supplied", key.isNotEmpty())
+            launchApp()
+            mark("cloud-settings")
+            val opened = startActivity(
+                "org.akanework.gramophone.ui.fragments.settings.CloudDrivesSettingsActivity"
+            )
+            record("opened the cloud drives screen", opened)
+            if (opened) {
+                Thread.sleep(1_000)
+                shot("cloud-settings")
+                val row = device.wait(Until.findObject(By.textContains("API key")), 10_000)
+                record("key row shown", row != null)
+                if (row != null) {
+                    row.click()
+                    instr.waitForIdleSync()
+                    Thread.sleep(1_000)
+                    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
+                    record("key field shown", field != null)
+                    if (field != null) {
+                        field.text = key
+                        Thread.sleep(300)
+                        tapText("OK", 3_000)
+                    }
+                }
+                // The row asks the API for the account when the key is saved, so the summary on it
+                // is the drive's own answer, not something this test filled in.
+                val answer = device.wait(Until.findObject(By.textContains("plan,")), 30_000)
+                record("account row answered", answer != null, answer?.text ?: "nothing on the row")
+                shot("cloud-account")
+                mark("cloud-list")
+                val listOpened = tapText("Browse files", 8_000)
+                record("opened the file list", listOpened)
+                if (listOpened) {
+                    // Rows here are the library's own card, so the title id is the drive's files.
+                    val firstFile = device.wait(Until.findObject(By.res(ctx.packageName, "title")), 45_000)
+                    record("the drive returned files", firstFile != null, firstFile?.text ?: "no rows")
+                    shot("cloud-files")
+                    if (firstFile != null) {
+                        mark("cloud-play")
+                        firstFile.click()
+                        instr.waitForIdleSync()
+                        val playing = waitForPlayback(25_000)
+                        record("a track plays from the drive", playing)
+                        shot("cloud-playing")
+                    }
+                }
+            }
+        } finally {
+            result.appendText(lines.joinToString("\n") + "\n")
+        }
+    }
+
+    /** True once the media session reports playing, a state only the app's own player can set. */
+    private fun waitForPlayback(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (shell("dumpsys media_session | grep -m1 'state=PlaybackState'").contains("state=3")) {
+                return true
+            }
+            Thread.sleep(1_000)
+        }
+        return false
+    }
+
     /**
      * Shows the crossfade control being used and then the fade it produces: Audio settings, the
      * Crossfade section, the toggle flipped on, the length slider moved, and then playback with the
