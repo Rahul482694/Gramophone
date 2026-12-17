@@ -117,7 +117,6 @@ jobs:
           fi
           if [ -f out/filter-recording.mp4 ] && [ -f out/result-filter.txt ] && [ -f out-filter-recording-start.txt ]; then
             python3 .github/scripts/cut-clips.py filter out/result-filter.txt out/filter-recording.mp4 "$(cat out-filter-recording-start.txt)" out
-            rm -f out/filter-recording.mp4
           else
             echo "no filter recording to cut"
           fi

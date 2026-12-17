@@ -22,9 +22,13 @@ CLIPS = {
 
 # The filter flow is one stretch of the tour that has to skip the library rescans between its
 # steps, so it is cut as two segments and joined: (start mark, end mark, lead in, tail out).
+# (mark, seconds of lead in, length). The waits between them are the library rescans, which are
+# slow on the emulator and say nothing about the feature, so the clip jumps over them.
 FILTER_SEGMENTS = [
-    ("filter-menu", "filter-gone", 1.2, 1.5),
-    ("filter-list", "filter-back", 0.6, 1.2),
+    ("filter-menu", 1.2, 5.0),
+    ("filter-gone", 1.5, 1.6),
+    ("filter-list", 0.6, 4.5),
+    ("filter-back", 1.2, 1.8),
 ]
 
 
@@ -35,12 +39,12 @@ def cut_filter(result_txt, recording, start_ms, out_dir):
         if len(parts) == 3 and parts[0] == "TIME":
             marks[parts[2]] = int(parts[1])
     pieces = []
-    for index, (start_mark, end_mark, lead, tail) in enumerate(FILTER_SEGMENTS):
-        if start_mark not in marks or end_mark not in marks:
-            print(f"filter: missing {start_mark} or {end_mark}")
+    for index, (mark, lead, length) in enumerate(FILTER_SEGMENTS):
+        if mark not in marks:
+            print(f"filter: missing {mark}")
             return 1
-        start = max(0.0, (marks[start_mark] - start_ms) / 1000.0 - lead)
-        end = (marks[end_mark] - start_ms) / 1000.0 + tail
+        start = max(0.0, (marks[mark] - start_ms) / 1000.0 - lead)
+        end = start + lead + length
         piece = os.path.join(out_dir, f"filter-part{index}.mp4")
         subprocess.run([
             "ffmpeg", "-y", "-loglevel", "error",
