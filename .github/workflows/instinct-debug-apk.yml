@@ -21,6 +21,15 @@ jobs:
           cache: gradle
       - name: Set release type
         run: echo releaseType=CI > package.properties
+      - name: GoFile reachability probe
+        continue-on-error: true
+        run: |
+          echo "--- dns ---"; getent hosts api.gofile.io || echo "no dns"
+          echo "--- guest account ---"
+          curl -s -m 20 -w '\nHTTP %{http_code} %{time_total}s\n' -X POST https://api.gofile.io/accounts | head -c 800
+          echo
+          echo "--- servers ---"
+          curl -s -m 20 -w '\nHTTP %{http_code}\n' https://api.gofile.io/servers | head -c 400
       - name: Crossfade logic tests
         run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
       - name: Build debug APK
