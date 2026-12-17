@@ -83,8 +83,7 @@ shape is read from the runner instead. The exact next step is the last line of "
 ## Cloud drives, where the proof stands
 
 The tour proves the key flow end to end on the emulator: the key typed into its own row, the row
-answering with what Pixeldrain says about the account (the account's own name, plan, file count and space
-used"), the file list opening. Two things it has caught, both real:
+answering with what Pixeldrain says about the account (its name, plan, file count and space used), the file list opening. Two things it has caught, both real:
 
 - no INTERNET permission, so every request died inside the app before it left;
 - the file list screen hung ("Gramophone isn't responding") because it bound the playback service
@@ -92,7 +91,7 @@ used"), the file list opening. Two things it has caught, both real:
   read off the main thread. The workflow also pulls the ANR trace if it happens again.
 
 The list screen now loads cleanly and says "No music on this account yet", which is the truth: his
-Pixeldrain account holds no audio at all. Asked directly, nothing but video, subtitles,
+Pixeldrain account holds no audio at all. Asked directly, it holds nothing but video, subtitles,
 one APK, one JPEG and one NFO. So the last check in the piece, a track playing from the drive, cannot
 pass until there is a music file on the drive, and that is waiting on him. The screen and the client
 are finished; only the playback proof is blocked.

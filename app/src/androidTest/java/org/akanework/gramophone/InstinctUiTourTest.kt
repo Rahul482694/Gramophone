@@ -408,6 +408,9 @@ class InstinctUiTourTest {
                 // The row asks the API for the account when the key is saved, so the summary on it
                 // is the drive's own answer, not something this test filled in.
                 result.appendText("cloud phase: key entered\n")
+                // The summary the row shows is the drive's own answer: its name, plan, file count
+                // and space used. Matching the shape rather than the name keeps his account out of
+                // the source while still proving the row was filled from the API.
                 val answer = device.wait(Until.findObject(By.textContains("plan,")), 30_000)
                 record("account row answered", answer != null, answer?.text ?: "nothing on the row")
                 if (answer == null) {
