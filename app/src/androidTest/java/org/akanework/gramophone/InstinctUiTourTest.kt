@@ -425,6 +425,17 @@ class InstinctUiTourTest {
                 if (listOpened) {
                     // Rows here are the library's own card, so the title id is the drive's files.
                     result.appendText("cloud phase: list opened\n")
+                    // A debug build shows its own StrictMode and ANR dialogs over the screen; note
+                    // them and get them out of the way, because they are the app's policy, not the
+                    // feature, and leaving one up would make every later check fail for nothing.
+                    for (marker in listOf("isn't responding", "StrictMode policy")) {
+                        val dialog = device.findObject(By.textContains(marker))
+                        if (dialog != null) {
+                            record("debug dialog on the list screen", false, marker)
+                            device.findObject(By.text("OK"))?.click()
+                            Thread.sleep(500)
+                        }
+                    }
                     val firstFile = device.wait(Until.findObject(By.res(ctx.packageName, "title")), 45_000)
                     record("the drive returned files", firstFile != null, firstFile?.text ?: "no rows")
                     if (firstFile == null) {
