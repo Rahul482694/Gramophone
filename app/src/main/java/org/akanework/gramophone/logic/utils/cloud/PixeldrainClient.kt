@@ -29,7 +29,9 @@ data class CloudFile(
     val id: String,
     val name: String,
     val size: Long,
-    val mimeType: String
+    val mimeType: String,
+    /** A link the provider hands out for this file, when streaming is not a plain id lookup. */
+    val directUrl: String? = null
 ) {
     /** What a person reads: "2.4 GB". */
     val readableSize: String

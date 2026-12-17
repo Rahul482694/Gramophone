@@ -98,7 +98,7 @@ class CloudFilesActivity : BaseActivity() {
         val future = browserFuture ?: return
         val browser: MediaController = if (future.isDone) future.get() else return
         val item = MediaItem.Builder()
-            .setUri(PixeldrainClient.streamUrl(file))
+            .setUri(file.directUrl ?: PixeldrainClient.streamUrl(file))
             .setMediaId("pixeldrain:${file.id}")
             .setMediaMetadata(
                 MediaMetadata.Builder()

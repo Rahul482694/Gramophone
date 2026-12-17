@@ -48,6 +48,13 @@ shape is read from the runner instead. The exact next step is the last line of "
   row layout, which stream straight into the app's player through MediaBrowser, so playback,
   crossfade and the normaliser all work on them unchanged. `PixeldrainClient` (account, file list,
   audio filter, stream URL) has a Robolectric test against recorded responses.
+- **Cloud drives, GoFile (client only so far).** `GoFileClient` and `GoFileAccount`, with a
+  Robolectric test against the API's shape. GoFile's credential is an account id plus a token: the
+  token cannot find its own account (asking by token is refused, and posting an account with the
+  token mints a fresh guest), so the settings row has to ask for both. The file list reads the root
+  folder and takes each file's own download link, which is what the player streams; `CloudFile` now
+  carries that link and the player prefers it over a per-id URL. Not wired into the settings screen
+  or the tour yet.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
   can be cut into short clips. A baseline job runs the same tour on unmodified upstream and
