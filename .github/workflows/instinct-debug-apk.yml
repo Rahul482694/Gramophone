@@ -63,8 +63,8 @@ jobs:
 
       - name: Crossfade logic tests
         run: |
-          ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon \
-            || ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
+          ./gradlew :app:testDebugUnitTest --tests 'io.github.rahul482694.gramophone.logic.utils.*' --no-daemon \
+            || ./gradlew :app:testDebugUnitTest --tests 'io.github.rahul482694.gramophone.logic.utils.*' --no-daemon
       # The emulator job compiles the tour too, and a broken tour used to cost a seventeen minute
       # emulator run to find out. Compile it here, where it takes a minute.
       - name: Compile the test APK

@@ -35,7 +35,7 @@ android {
         throw IllegalArgumentException("releaseType must not contain \"")
     }
 
-    namespace = "org.akanework.gramophone"
+    namespace = "io.github.rahul482694.gramophone"
     compileSdk = 37
 
     signingConfigs {

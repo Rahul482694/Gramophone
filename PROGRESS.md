@@ -27,9 +27,10 @@ conditional step there has to be a single line.
 The emulator jobs now carry a 40 minute ceiling, because a hung emulator otherwise runs for an
 hour on the runner's default.
 
-Where the work stands: Pixeldrain is written and its proof run is in flight (`cloudTour` in
-`InstinctUiTourTest`); GoFile is next, and its API does not answer from the editing machine, so its
-shape is read from the runner instead. The exact next step is the last line of "Next" below.
+Where the work stands: the app is his now (its own application id, namespace and source package, his
+name in About), Pixeldrain plays real music from his drive on the emulator, GoFile's client is
+written and waits on his account id, and the next step is a signed release APK he can install. The
+exact next step is the last line of "Next" below.
 
 ## Done and committed
 
@@ -63,6 +64,13 @@ shape is read from the runner instead. The exact next step is the last line of "
   folder and takes each file's own download link, which is what the player streams; `CloudFile` now
   carries that link and the player prefers it over a per-id URL. Not wired into the settings screen
   or the tour yet.
+- **The app is his.** Its own application id `io.github.rahul482694.gramophone` (debug builds add
+  `.debug`), and from 18 December its own namespace and source package as well: the app's classes,
+  `R`, `BuildConfig`, the manifest's package, the custom views named in the XML layouts, the intent
+  actions and the widget and shortcut targets all live under `io.github.rahul482694.gramophone`. The
+  About screen carries "Rahul Bishnoi / Author of this build" and one plain credit line for the base
+  ("Built on Gramophone / Based on FoedusProgramme/Gramophone, under the GPL-3.0"). The GPL-3.0
+  licence file and every upstream copyright header stay exactly as they were.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
   can be cut into short clips. A baseline job runs the same tour on unmodified upstream and
@@ -98,22 +106,28 @@ answering with what Pixeldrain says about the account (its name, plan, file coun
   in the same breath as loading the list. The service now connects on the first tap, and the key is
   read off the main thread. The workflow also pulls the ANR trace if it happens again.
 
-Pixeldrain is finished. Run 50113181926 is green end to end: every cloud check passes, and the
-drive's audio measured 26.9 seconds of sound, peak -2.5 dBFS, 25.1 seconds of it above -40 dBFS,
-zero clipped samples. Two tracks from his Drive music folder were uploaded to his drive with his
-key for this proof and are kept there: "Gramophone test - Rave On - Buddy Holly.flac" (id e1oB3XDy)
-and "Gramophone test - Prisoner of Love - Perry Como.flac" (id 1pzWD3UX).
+Pixeldrain is finished, playback included. Run 50152913321 is green end to end: the key typed into
+its own row, the row answering with what Pixeldrain says about the account (name, plan, file count,
+space used), the file list opening, and a track playing from the drive into the app's own player:
+256 blocks of audio, 2,535,740 bytes captured, 28.7 seconds of sound, peak -0.4 dBFS, 25.4 seconds
+of it above -40 dBFS, zero clipped samples.
 
-The list screen loads cleanly and says "No music on this account yet", which is the truth: his
-Pixeldrain account holds no audio at all. Asked directly, it holds nothing but video, subtitles,
-one APK, one JPEG and one NFO. So the last check in the piece, a track playing from the drive, cannot
-pass until there is a music file on the drive, and that is waiting on him. The screen and the client
-are finished; only the playback proof is blocked.
+Two tracks from his Drive music folder were uploaded to his Pixeldrain with his key for this proof,
+at his choice, and are kept there: "Gramophone test - Rave On - Buddy Holly.flac" (id `e1oB3XDy`,
+https://pixeldrain.com/u/e1oB3XDy) and "Gramophone test - Prisoner of Love - Perry Como.flac" (id
+`1pzWD3UX`, https://pixeldrain.com/u/1pzWD3UX). His own account holds no music, which is why these
+two files exist at all.
+
+A free Pixeldrain account rate-limits a file that has been downloaded repeatedly: asking for
+`1pzWD3UX` again answers 403 `file_rate_limited_captcha_required` ("we have detected the use of
+hotlinking for this file"), while `e1oB3XDy` still streams. That is the service, not the app, and it
+will happen to him too. The tour now taps the next track when one is refused, and the app says so on
+screen instead of looking broken: a line under the list naming the reason, added in 5a2e468d.
 
 GoFile is written to the same shape: its own two credentials (account id and token, because a token
 cannot find its account), an account row that asks GoFile, and the same file screen opened with a
-provider argument. Its file list cannot be proven live yet either, for the same class of reason: it
-needs his account id, which the API will not give up from the token alone.
+provider argument. Its live proof waits on his account id, which the API will not give up from the
+token alone.
 
 ## Proven, from a green run of this build (cc527ea8)
 
@@ -135,29 +149,16 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
-0. Cloud drives, continuing. Pixeldrain: the proof is `cloudTour` (open Cloud drives, type the key
-   into its row, the row answers with the account, open the file list, tap a track, it plays from
-   the drive), run by the emulator workflow with the key from the repo secret `PIXELDRAIN_KEY`.
-   GoFile: its API never answers from the editing machine (DNS resolves, TCP 443 hangs, `gofile.io`
-   too) but does from the runner, where `POST /accounts` answers in 0.33s. What the runner has shown
-   so far: `GET /accounts` with his token is 404, `/accounts/{token}` and `/accounts/me` are 403,
-   `/contents/root` and `/contents/{token}` are 401, so a GoFile token does not by itself name its
-   account. The probe now asks whether `POST /accounts` with the token answers with his own account
-   (comparing the returned token to the one given, never printing either). If it does, the client can
-   discover the account from the token alone; if not, GoFile's credential is an account id plus a
-   token and the settings row has to ask for both.
-1. The two players' streams are mixed into one capture by wall clock, which the emulator makes
+0. A signed release APK he can install, published as a GitHub release on this fork. Release builds
+   need a keystore that outlives the runner, so it is generated once and kept in repo secrets
+   (`RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
+   `RELEASE_KEY_PASSWORD`); the workflow decodes it, signs `assembleRelease` with it and attaches
+   the APK to the release. The direct link and the install notes go to main for him.
+1. GoFile: once his account id arrives, the settings row asks for it as well as the token, the
+   account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
+2. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
-2. The next piece is the cloud drives: Pixeldrain and GoFile first, each provider's API called
-   directly, no rclone (rclone blocks his free accounts). What that needs:
-   - a source tree in the library for a remote provider, next to the local folders;
-   - a Media3 DataSource that resolves a remote file id to a stream, so playback and the player's
-     buffering work unchanged;
-   - credentials kept in the app's own settings (his Pixeldrain API key, his GoFile token), never in
-     the repo;
-   - the same emulator proof: a screen recording of the provider being added and a track playing
-     from it, plus a unit test for the API client against a recorded response.
 3. The automatic filter clip in CI still cuts on wall clock marks, which drift here; the delivered
    clip was cut from the recording the run keeps in the artifact.
 
