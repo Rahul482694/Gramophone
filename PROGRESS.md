@@ -12,6 +12,10 @@ Branch `instinct/crossfade`, tip as pushed. Everything builds in GitHub Actions 
 runs the UI tour and uploads the screen recordings, the WAV captures, the screenshots and
 `result*.txt` as the run's artifacts. Nothing builds on the machine that edits this repo.
 
+The emulator runner hands the `script:` block to the shell one line at a time, so a multi-line
+`if ... fi` in it fails with "end of file unexpected" and takes the whole tour step with it. Any
+conditional step there has to be a single line.
+
 The emulator jobs now carry a 40 minute ceiling, because a hung emulator otherwise runs for an
 hour on the runner's default.
 

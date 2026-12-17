@@ -107,20 +107,7 @@ jobs:
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/result-filter.txt || true
             echo "===== filter tour ====="
             cat out/result-filter.txt || true
-            if [ -n "$PIXELDRAIN_KEY" ]; then
-              nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 120 /sdcard/cloud.mp4 >/dev/null 2>&1 &
-              adb shell date +%s | sed 's/$/000/' > out-cloud-recording-start.txt
-              sleep 2
-              adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#cloudTour' -e pixeldrainKey "$PIXELDRAIN_KEY" org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-cloud.log || true
-              adb shell pkill -INT screenrecord || true
-              sleep 5
-              adb pull /sdcard/cloud.mp4 out/cloud-recording.mp4 || true
-              adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/result-cloud.txt || true
-              echo "===== cloud tour ====="
-              cat out/result-cloud.txt || true
-            else
-              echo "no Pixeldrain key secret, so the cloud tour was skipped"
-            fi
+            if [ -n "$PIXELDRAIN_KEY" ]; then nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 120 /sdcard/cloud.mp4 >/dev/null 2>&1 & adb shell date +%s | sed 's/$/000/' > out-cloud-recording-start.txt; sleep 2; adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#cloudTour' -e pixeldrainKey "$PIXELDRAIN_KEY" org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-cloud.log || true; adb shell pkill -INT screenrecord || true; sleep 5; adb pull /sdcard/cloud.mp4 out/cloud-recording.mp4 || true; adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/result-cloud.txt || true; echo "===== cloud tour ====="; cat out/result-cloud.txt || true; else echo "no Pixeldrain key secret, so the cloud tour was skipped"; fi
             adb logcat -d -s Crossfade:V AndroidRuntime:E > out/logcat.txt || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
