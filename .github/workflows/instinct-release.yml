@@ -2,7 +2,12 @@ name: Instinct Release APK
 
 # A release APK Rahul can install on his phone, signed with a key that outlives the runner, and only
 # published once the same file has been installed on an emulator and opened without crashing.
+# workflow_dispatch only works once this file is on the default branch, so a release is cut by
+# pushing a tag: git tag release-YYYYMMDD-N <sha> && git push origin release-YYYYMMDD-N
 on:
+  push:
+    tags:
+      - 'release-*'
   workflow_dispatch:
 
 permissions:
