@@ -575,9 +575,18 @@ class InstinctUiTourTest {
             Thread.sleep(700)
             var excluded = tapText("Exclude from library", 2_000)
             if (!excluded) {
-                device.click(device.displayWidth - 40, song.visibleBounds.centerY())
-                instr.waitForIdleSync()
-                Thread.sleep(700)
+                // The row's own menu button, found by its id and matched to this row by height,
+                // rather than a click at the edge of the screen, which lands on the wrong row once
+                // the list has more songs in it.
+                val buttons = device.findObjects(By.res(ctx.packageName, "more"))
+                val target = buttons.minByOrNull {
+                    kotlin.math.abs(it.visibleBounds.centerY() - song.visibleBounds.centerY())
+                }
+                if (target != null) {
+                    target.click()
+                    instr.waitForIdleSync()
+                    Thread.sleep(700)
+                }
                 excluded = tapText("Exclude from library", 3_000)
             }
             record("excluded from the song menu", excluded)
