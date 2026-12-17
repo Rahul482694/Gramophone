@@ -80,6 +80,20 @@ shape is read from the runner instead. The exact next step is the last line of "
   built once, when the player is created, so they were dropped for the life of the player and
   turning the switch on later did nothing. Both stay in the chain and pass audio through when off.
 
+## Cloud drives, where the proof stands
+
+The tour proves the key flow end to end on the emulator: the key typed into its own row, the row
+answering with what Pixeldrain says about the account (the account's own name, plan, file count and space
+used"), the file list opening. Two things it has caught, both real:
+
+- no INTERNET permission, so every request died inside the app before it left;
+- the file list screen hung ("Gramophone isn't responding") because it bound the playback service
+  in the same breath as loading the list. The service now connects on the first tap, and the key is
+  read off the main thread. The workflow also pulls the ANR trace if it happens again.
+
+Still failing at the time of writing: the drive's files themselves have not been listed yet, so the
+"a track plays from the drive" check has never run. That is the next thing to close.
+
 ## Proven, from a green run of this build (cc527ea8)
 
 `Instinct Emulator Tests` passes end to end: the fork job records the audio and measures it, the
