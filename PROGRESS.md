@@ -73,8 +73,12 @@ exact next step is the last line of "Next" below.
   licence file and every upstream copyright header stay exactly as they were.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
-  can be cut into short clips. A baseline job runs the same tour on unmodified upstream and
-  `compare-screens.py` diffs the screens; both are green.
+  can be cut into short clips. A baseline job runs the same screen tour on unmodified upstream and
+  `compare-screens.py` diffs the screens. The fork job is green; the baseline job was not: the file
+  filter tour sits above the marker that separates the screen tour from the new features, so the
+  trimmed copy still called `runFilterDemo` and the upstream build could not compile it. The trim
+  now drops any test that calls one of the fork's demos, and the copy is renamed to upstream's
+  package, which the namespace move made necessary.
 
 ## Fixed on the way, worth knowing
 

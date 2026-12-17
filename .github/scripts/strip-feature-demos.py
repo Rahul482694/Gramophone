@@ -24,6 +24,33 @@ if companion is None:
 
 head = source.split(marker)[0].rstrip()
 lines = [line for line in head.splitlines() if "logic.utils.AudioCapture" not in line]
+
+# A run above the marker can call one of the demos below it (the file filter tour does). The call
+# cannot compile against upstream, and neither can the test that makes it, so that whole test goes.
+STRIPPED_CALLS = ("runCrossfadeDemo(", "runNormalisationDemo(", "runFilterDemo(",
+                  "runRealMusicNormalisation(")
+drop = set()
+for i, line in enumerate(lines):
+    if not any(call in line for call in STRIPPED_CALLS):
+        continue
+    start = i
+    while start > 0 and not lines[start].lstrip().startswith("@Test"):
+        start -= 1
+    # take the doc comment above the annotation with it
+    while start > 0 and lines[start - 1].strip() and not lines[start - 1].strip().startswith("//"):
+        if lines[start - 1].strip().endswith("*/"):
+            start -= 1
+            while start > 0 and not lines[start].strip().startswith("/**"):
+                start -= 1
+            break
+        start -= 1
+    end = i
+    while end < len(lines) - 1 and lines[end] != "    }":
+        end += 1
+    drop.update(range(start, end + 1))
+    print("dropped the test that called", lines[i].strip(), "at line", i + 1)
+
+lines = [line for i, line in enumerate(lines) if i not in drop]
 open(path, "w").write(
     "\n".join(lines) + "\n\n" + companion.group(0).strip("\n") + "\n}\n"
 )

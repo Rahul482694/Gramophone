@@ -1,0 +1,146 @@
+name: Instinct Release APK
+
+# A release APK Rahul can install on his phone, signed with a key that outlives the runner, and only
+# published once the same file has been installed on an emulator and opened without crashing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set release type
+        run: echo releaseType=Release > package.properties
+
+      # The keystore is a repo secret: it is what makes a later build an update of this one instead
+      # of a different app that has to be uninstalled first.
+      - name: Decode the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing/release.jks"
+          test -s "$RUNNER_TEMP/signing/release.jks"
+
+      - name: Build the release APK
+        env:
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon \
+            -PAKANE_RELEASE_STORE_FILE="$RUNNER_TEMP/signing/release.jks" \
+            -PAKANE_RELEASE_STORE_PASSWORD="$STORE_PASS" \
+            -PAKANE_RELEASE_KEY_ALIAS="$KEY_ALIAS" \
+            -PAKANE_RELEASE_KEY_PASSWORD="$KEY_PASS" \
+            -PversionNameSuffixOverride="-rahul.1"
+
+      - name: Check what was built
+        run: |
+          mkdir -p out
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$APK"
+          cp "$APK" out/gramophone-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "===== badging =====" | tee out/release-info.txt
+          "$BT/aapt2" dump badging out/gramophone-release.apk 2>/dev/null \
+            | grep -E "^package:|^application-label:|^application:|^native-code" | tee -a out/release-info.txt
+          echo "===== signature =====" | tee -a out/release-info.txt
+          "$BT/apksigner" verify --print-certs out/gramophone-release.apk | tee -a out/release-info.txt
+          echo "APK_SIZE=$(stat -c %s out/gramophone-release.apk)" | tee -a out/release-info.txt
+          cat out/release-info.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: |
+            out/gramophone-release.apk
+            out/release-info.txt
+
+  # A release build is minified and shrunk, which is exactly where a screen that inflates a custom
+  # view or reads a preference class can die at runtime while the debug build is fine. So the APK is
+  # installed and every screen that can be opened by name is opened, with the log checked for a
+  # crash after each one, before any link goes out.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+          path: out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The runner hands this script block to the shell a line at a time, so anything with a
+      # function or a multi-line if lives in .github/scripts/release-smoke.sh and is called here.
+      - name: Install the release APK and open its screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
+          script: bash .github/scripts/release-smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-smoke
+          path: out/
+
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+          path: out
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Rahul's own build of Gramophone: the app under his own name and id
+          (`io.github.rahul482694.gramophone`), with crossfade, a file-level exclude, a loudness
+          normaliser, and playback straight from a cloud drive.
+
+          Built on Gramophone by FoedusProgramme, under the GPL-3.0. The licence and the upstream
+          copyright headers are untouched; the source is this repository.
+
+          **To install:** open this link on the phone, download the `.apk`, tap it, and allow installs
+          from this source when Android asks. It installs beside the old Gramophone, not over it.
+          NOTES
+          TAG="release-$(date -u +%Y%m%d-%H%M)"
+          gh release create "$TAG" out/gramophone-release.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Gramophone, Rahul's build" \
+            --notes-file notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets \
+            | tee release.json

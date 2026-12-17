@@ -223,6 +223,13 @@ jobs:
         run: |
           mkdir -p upstream/app/src/androidTest
           cp -r fork/app/src/androidTest/java upstream/app/src/androidTest/
+          # The harness is written against this fork's package; upstream's classes are still under
+          # org.akanework.gramophone, so the copy is moved and renamed to match before it compiles.
+          mkdir -p upstream/app/src/androidTest/java/org/akanework
+          mv upstream/app/src/androidTest/java/io/github/rahul482694/gramophone \
+             upstream/app/src/androidTest/java/org/akanework/gramophone
+          find upstream/app/src/androidTest/java/org -name '*.kt' -print0 \
+            | xargs -0 sed -i 's/io\.github\.rahul482694\.gramophone/org.akanework.gramophone/g'
           python3 fork/.github/scripts/strip-feature-demos.py upstream/app/src/androidTest/java/org/akanework/gramophone/InstinctUiTourTest.kt
           python3 fork/.github/scripts/patch-harness.py upstream/app/build.gradle.kts
           echo releaseType=CI > upstream/package.properties
