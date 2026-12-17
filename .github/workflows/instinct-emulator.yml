@@ -69,6 +69,9 @@ jobs:
       - name: Build the other Gramophone
         run: |
           git worktree add /tmp/upstream origin/beta
+          # The worktree starts without the submodules the main checkout has, and the media3
+          # submodule is what the build needs.
+          git -C /tmp/upstream submodule update --init --recursive
           cd /tmp/upstream
           echo releaseType=CI > package.properties
           ./gradlew :app:assembleDebug --no-daemon
