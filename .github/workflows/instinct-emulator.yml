@@ -305,16 +305,20 @@ jobs:
             mkdir -p out
             adb install -r "$(ls upstream/app/build/outputs/apk/debug/*.apk | head -1)"
             adb install -r "$(ls upstream/app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
-            adb shell pm grant io.github.rahul482694.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
-            adb shell pm grant io.github.rahul482694.gramophone.debug android.permission.POST_NOTIFICATIONS || true
-            timeout 420 adb shell am instrument -w -e class 'io.github.rahul482694.gramophone.InstinctUiTourTest#screenshotTour' io.github.rahul482694.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
+            adb shell pm grant org.akanework.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
+            adb shell pm grant org.akanework.gramophone.debug android.permission.POST_NOTIFICATIONS || true
+            timeout 420 adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#screenshotTour' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-screens.log || true
             adb root || true
             sleep 3
-            adb pull /data/data/io.github.rahul482694.gramophone.debug/files/screens out/screens || true
-            adb pull /data/data/io.github.rahul482694.gramophone.debug/files/result.txt out/ || true
+            adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
+            adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
             echo "===== result.txt ====="
             cat out/result.txt || echo "no result.txt"
             ls -la out/screens || true
+            # A tour that never ran used to leave this job green with nothing to compare, so the
+            # screenshots have to exist for the job to pass.
+            test -f out/result.txt
+            test -d out/screens
 
       - uses: actions/upload-artifact@v4
         if: always()
