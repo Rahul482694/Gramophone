@@ -11,7 +11,10 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
   with equal-power volume ramps on both. Its own section in Audio settings (toggle plus length).
   Logic in `CrossfadeController` and `CrossfadeEngine`, unit tests in `CrossfadeEngineTest`.
 - **File-level exclude.** "Exclude from library" in the song menu, alongside the app's existing
-  folder blacklist, and undo from the excluded list.
+  folder blacklist, and undo from the excluded list. The tour excludes a song, watches it leave the
+  library (6 songs to 5), unticks it in the excluded list and watches it come back. It writes the
+  file path into the same `folderFilter` set the folder blacklist uses; the reader walks up from
+  each file, so a file path in that set excludes exactly that file.
 - **Test-only audio capture.** `AudioCapture` and `CaptureAudioProcessor` tap the audio chain in
   debug builds only and write a 16-bit mono WAV into the app cache, pulled off the device after the
   run. Each player's stream is placed by its own cursor, so the two players of a crossfade can be
@@ -40,8 +43,7 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
 
 `Instinct Emulator Tests` passes end to end: the fork job records the audio and measures it, the
 baseline job runs the same screen tour on unmodified upstream, and the screenshots compare clean.
-27 checks pass in the tour. The only failures left are the three from the file exclude demo, which
-is a separate defect (see Next).
+30 checks pass in the tour and none fail, the file exclude included.
 
 The normaliser, measured on WAVs recorded by the app itself:
 
@@ -57,13 +59,11 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
-1. Get the whole workflow green in one run (the audio checks pass; the baseline build broke when the
-   capture wait helper landed above the trim marker, which is fixed).
-2. The file-exclude demo fails: the song menu's "Exclude from library" entry is never found. That is
-   a real defect in the filters work and the next thing to take.
-3. The two players' streams are mixed into one capture by wall clock, which the emulator makes
+1. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
+2. The next piece of his feature list is the cloud drives (Pixeldrain and GoFile first, calling each
+   provider's API directly, no rclone).
 
 ## How to run
 
