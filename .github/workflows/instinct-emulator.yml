@@ -55,6 +55,21 @@ jobs:
               | grep -A5 "Integrated loudness" | grep "I:" | tail -1
           done
 
+      # The runner fetches this NDK on first use, and a truncated download fails the whole build with
+      # "Archive is not a ZIP archive" after twenty minutes. Install it here, with retries, where a
+      # failure is cheap to see.
+      - name: Install the NDK the build wants
+        run: |
+          for attempt in 1 2 3; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /tmp/ndk.log 2>&1; then
+              echo "ndk ready on attempt $attempt"; break
+            fi
+            echo "ndk attempt $attempt failed"; tail -5 /tmp/ndk.log
+            sleep 10
+          done
+          ls "$ANDROID_HOME/ndk" || true
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
