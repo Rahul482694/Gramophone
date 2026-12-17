@@ -22,6 +22,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -124,7 +125,22 @@ class CloudFilesActivity : BaseActivity() {
     /** Hands the drive's stream URL to the app's own player, so nothing about playback differs. */
     private fun play(file: CloudFile) {
         val future = browser()
-        val browser: MediaController = if (future.isDone) future.get() else return
+        if (!future.isDone) {
+            // The first tap usually arrives before the service has finished connecting. Dropping
+            // that tap is how this screen managed to list the drive and then play nothing, so the
+            // play is queued on the connection instead of being lost.
+            future.addListener({ startOn(future, file) }, ContextCompat.getMainExecutor(this))
+            return
+        }
+        startOn(future, file)
+    }
+
+    private fun startOn(future: ListenableFuture<MediaBrowser>, file: CloudFile) {
+        val browser: MediaController = try {
+            future.get()
+        } catch (e: Exception) {
+            return
+        }
         val item = MediaItem.Builder()
             .setUri(file.directUrl ?: PixeldrainClient.streamUrl(file))
             .setMediaId("pixeldrain:${file.id}")
