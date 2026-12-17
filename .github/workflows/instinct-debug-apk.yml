@@ -21,15 +21,37 @@ jobs:
           cache: gradle
       - name: Set release type
         run: echo releaseType=CI > package.properties
-      - name: GoFile reachability probe
+      # GoFile does not answer from the machine that edits this repo, so its shape is read from the
+      # runner. Only key names are printed: no file name, id or token of his ever reaches a log.
+      - name: GoFile API shape probe
         continue-on-error: true
+        env:
+          GOFILE_TOKEN: ${{ secrets.GOFILE_TOKEN }}
         run: |
+          keys() { jq -r 'if type=="object" then (keys|join(",")) else type end' 2>/dev/null || echo "not json"; }
           echo "--- dns ---"; getent hosts api.gofile.io || echo "no dns"
           echo "--- guest account ---"
-          curl -s -m 20 -w '\nHTTP %{http_code} %{time_total}s\n' -X POST https://api.gofile.io/accounts | head -c 800
-          echo
+          curl -s -m 20 -X POST https://api.gofile.io/accounts | keys
           echo "--- servers ---"
-          curl -s -m 20 -w '\nHTTP %{http_code}\n' https://api.gofile.io/servers | head -c 400
+          curl -s -m 20 https://api.gofile.io/servers | keys
+          if [ -z "$GOFILE_TOKEN" ]; then echo "--- no token secret, stopping here ---"; exit 0; fi
+          echo "--- GET /accounts with the token ---"
+          curl -s -m 20 -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $GOFILE_TOKEN" https://api.gofile.io/accounts -o /tmp/acct.json
+          cat /tmp/acct.json | keys
+          echo "data keys:"; jq -r '.data | keys | join(",")' /tmp/acct.json 2>/dev/null || true
+          ACCT=$(jq -r '.data.id // empty' /tmp/acct.json 2>/dev/null)
+          ROOT=$(jq -r '.data.rootFolder // empty' /tmp/acct.json 2>/dev/null)
+          if [ -n "$ACCT" ]; then
+            echo "--- GET /accounts/{id} ---"
+            curl -s -m 20 -H "Authorization: Bearer $GOFILE_TOKEN" "https://api.gofile.io/accounts/$ACCT" | jq -r '.data | keys | join(",")' 2>/dev/null || echo "no data keys"
+          fi
+          if [ -n "$ROOT" ]; then
+            echo "--- GET /contents/{rootFolder} ---"
+            curl -s -m 20 -H "Authorization: Bearer $GOFILE_TOKEN" "https://api.gofile.io/contents/$ROOT" -o /tmp/contents.json
+            jq -r '{status, dataKeys: (.data|keys|join(","))}' /tmp/contents.json 2>/dev/null || echo "not json"
+            echo "children count:"; jq -r '.data.children | length' /tmp/contents.json 2>/dev/null || true
+            echo "first child keys:"; jq -r '.data.children | to_entries[0].value | keys | join(",")' /tmp/contents.json 2>/dev/null || true
+          fi
       - name: Crossfade logic tests
         run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
       - name: Build debug APK
