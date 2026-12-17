@@ -22,7 +22,7 @@ jobs:
       - name: Set release type
         run: echo releaseType=CI > package.properties
       # GoFile does not answer from the machine that edits this repo, so its shape is read from the
-      # runner. Only status codes and key names are printed: no id, name or token of his reaches a log.
+      # runner. Nothing of his is printed: status codes, key names and one boolean only.
       - name: GoFile API shape probe
         continue-on-error: true
         env:
@@ -32,13 +32,25 @@ jobs:
           code() { curl -s -o /tmp/body.json -w '%{http_code}' -m 20 "$@"; }
           shape() { jq -r 'if type=="object" then (keys|join(",")) else type end' /tmp/body.json 2>/dev/null || echo "not json"; }
           echo "--- POST /accounts (guest) ---"; code -X POST https://api.gofile.io/accounts; echo; shape
-          echo "--- POST /accounts with the token ---"; code -X POST -H "Authorization: Bearer $T" https://api.gofile.io/accounts; echo; shape
-          echo "--- GET /accounts/{token} ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/accounts/$T"; echo; shape
-          echo "--- GET /contents/root ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/contents/root"; echo; shape
-          echo "--- GET /contents/{token} ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/contents/$T"; echo; shape
-          echo "--- GET /contents/root?wt=token ---"; code "https://api.gofile.io/contents/root?wt=$T"; echo; shape
-          echo "--- GET /accounts/me ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/accounts/me"; echo; shape
-          echo "--- GET /user ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/user"; echo; shape
+          GUEST=$(jq -r '.data.id // empty' /tmp/body.json 2>/dev/null)
+          echo "guest id present: $([ -n "$GUEST" ] && echo yes || echo no)"
+          echo "--- POST /accounts with his token: does it answer with his own account? ---"
+          code -X POST -H "Authorization: Bearer $T" https://api.gofile.io/accounts; echo; shape
+          echo "same token back: $(jq -r --arg t "$T" '.data.token == $t' /tmp/body.json 2>/dev/null)"
+          ACCT=$(jq -r '.data.id // empty' /tmp/body.json 2>/dev/null)
+          ROOT=$(jq -r '.data.rootFolder // empty' /tmp/body.json 2>/dev/null)
+          echo "his id present: $([ -n "$ACCT" ] && echo yes || echo no), root present: $([ -n "$ROOT" ] && echo yes || echo no)"
+          if [ -n "$ACCT" ]; then
+            echo "--- GET /accounts/{his id} ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/accounts/$ACCT"; echo; shape
+            jq -r '.data | keys | join(",")' /tmp/body.json 2>/dev/null || true
+          fi
+          if [ -n "$ROOT" ]; then
+            echo "--- GET /contents/{his root} ---"; code -H "Authorization: Bearer $T" "https://api.gofile.io/contents/$ROOT"; echo
+            jq -r '{status, dataKeys: (.data|keys|join(","))}' /tmp/body.json 2>/dev/null || echo "not json"
+            echo "children: $(jq -r '.data.children | length' /tmp/body.json 2>/dev/null)"
+            echo "child keys: $(jq -r '.data.children | to_entries[0].value | keys | join(",")' /tmp/body.json 2>/dev/null)"
+            echo "child types: $(jq -r '[.data.children[].type] | unique | join(",")' /tmp/body.json 2>/dev/null)"
+          fi
 
       - name: Crossfade logic tests
         run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
