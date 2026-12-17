@@ -322,6 +322,22 @@ class InstinctUiTourTest {
         }
     }
 
+    // ---------------------------------------------------------------- run 3: the file filter alone
+
+    /**
+     * The file filter on its own, so the screen recording can be cut to just that stretch: the
+     * whole tour is longer than the recorder's limit, and the filter came last.
+     */
+    @Test
+    fun filterTour() {
+        try {
+            val toneAPath = prepareLibrary()
+            runFilterDemo(toneAPath)
+        } finally {
+            result.appendText(lines.joinToString("\n") + "\n")
+        }
+    }
+
     // ---------------------------------------------------------------- run 2: the new features
 
     @Test
@@ -547,6 +563,7 @@ class InstinctUiTourTest {
         record("library loaded", before > 0, "songs: $before")
 
         mark("filter-start")
+        mark("filter-menu")
         // Long press the song, then use the new menu entry.
         val song = device.wait(Until.findObject(By.textContains("Instinct Tone A")), 10_000)
         if (song != null) {
@@ -568,6 +585,7 @@ class InstinctUiTourTest {
             record("found the song to exclude", false)
         }
         val afterExclude = songCount(before - 1)
+        mark("filter-gone")
         Thread.sleep(1_500)
         shot("library-with-file-excluded")
         record(
@@ -579,6 +597,7 @@ class InstinctUiTourTest {
         startActivity("org.akanework.gramophone.ui.fragments.settings.BlacklistSettingsActivity")
         Thread.sleep(1_000)
         shot("excluded-list-with-file")
+        mark("filter-list")
         val row = device.wait(Until.findObject(By.textContains("Instinct Tone A")), 5_000)
         if (row != null) {
             row.click()
@@ -592,6 +611,7 @@ class InstinctUiTourTest {
         launchApp()
         tapText("Songs", 5_000)
         val restored = songCount(before)
+        mark("filter-back")
         shot("library-after-undo")
         record("unticking brought the song back", restored == before, "songs: $restored")
         mark("filter-end")
