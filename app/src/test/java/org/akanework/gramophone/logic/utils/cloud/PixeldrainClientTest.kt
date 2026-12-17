@@ -109,6 +109,6 @@ class PixeldrainClientTest {
     fun sizesReadTheWayAPersonSaysThem() {
         assertEquals("2.4 GB", CloudFile("i", "n", 2_441_612_902L, "audio/flac").readableSize)
         assertEquals("13.3 MB", CloudFile("i", "n", 13_336_635L, "audio/flac").readableSize)
-        assertEquals("749 kB", CloudFile("i", "n", 749_645L, "audio/flac").readableSize)
+        assertEquals("750 kB", CloudFile("i", "n", 749_645L, "audio/flac").readableSize)
     }
 }

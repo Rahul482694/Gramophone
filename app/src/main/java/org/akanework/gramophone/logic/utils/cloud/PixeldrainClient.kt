@@ -73,10 +73,13 @@ class PixeldrainClient(
 
         /** Parses the answer of `/api/user/files`. */
         fun parseFiles(json: String): List<CloudFile> {
-            val files = JSONArray(json).let { array ->
-                // The endpoint answers either a bare array or an object with a "files" array,
-                // depending on the version; accept both.
-                if (json.trimStart().startsWith("[")) array else JSONObject(json).optJSONArray("files") ?: JSONArray()
+            // The endpoint answers either a bare array or an object with a "files" array, depending
+            // on the version; accept both. Which one it is has to be decided before parsing, since
+            // the wrong parser throws rather than returning null.
+            val files = if (json.trimStart().startsWith("[")) {
+                JSONArray(json)
+            } else {
+                JSONObject(json).optJSONArray("files") ?: JSONArray()
             }
             val out = ArrayList<CloudFile>(files.length())
             for (index in 0 until files.length()) {
