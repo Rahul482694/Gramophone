@@ -23,6 +23,13 @@ emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK`
   measure (300 ms window) driving a smoothed gain (150 ms attack, 2 s release, +6 dB / -12 dB
   limits), its own "Sound normalisation" row in Audio settings, off by default, separate from
   ReplayGain and placed after it in the chain. Unit tests in `LoudnessNormalizerTest`.
+- **Cloud drives, Pixeldrain.** `CloudDrivesSettingsFragment` adds a "Cloud drives" entry in the
+  main settings list. It holds his Pixeldrain API key (in the app's own preferences, never the repo),
+  asks the API for the account on save and shows the answer on the row (name, plan, files, used
+  space), and opens `CloudFilesActivity`: his audio files on the drive, listed in the library's own
+  row layout, which stream straight into the app's player through MediaBrowser, so playback,
+  crossfade and the normaliser all work on them unchanged. `PixeldrainClient` (account, file list,
+  audio filter, stream URL) has a Robolectric test against recorded responses.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
   can be cut into short clips. A baseline job runs the same tour on unmodified upstream and
@@ -59,6 +66,11 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
+0. Cloud drives, continuing: the emulator proof for Pixeldrain (key entered, row answers, file list,
+   a track playing from the drive) with a screen recording, then GoFile. GoFile's API does not
+   answer from the editing machine at all (DNS resolves, TCP 443 never connects, both `api.gofile.io`
+   and `gofile.io`), so the reachability probe runs from the runner; the client gets written against
+   what that returns.
 1. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
