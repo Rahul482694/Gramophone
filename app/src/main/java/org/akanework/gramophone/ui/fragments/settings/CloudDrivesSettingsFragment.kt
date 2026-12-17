@@ -53,6 +53,10 @@ class CloudDrivesSettingsFragment : BasePreferenceFragment() {
             }
             summaryProvider = EditTextPreference.SimpleSummaryProvider.getInstance()
         }
+        findPreference<Preference>("pixeldrain_browse")?.setOnPreferenceClickListener {
+            startActivity(CloudFilesActivity::class.java)
+            true
+        }
         findPreference<Preference>("pixeldrain_account")?.setOnPreferenceClickListener {
             checkAccount()
             true

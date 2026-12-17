@@ -64,6 +64,10 @@ class PixeldrainClient(
             "mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "dsf", "ape"
         )
 
+        /** A URL the player can stream. The id alone is enough, and no key is needed for it. */
+        fun streamUrl(file: CloudFile, baseUrl: String = "https://pixeldrain.com"): String =
+            "$baseUrl/api/file/${file.id}?download"
+
         fun isAudio(name: String, mimeType: String): Boolean {
             if (mimeType.startsWith("audio/", ignoreCase = true)) return true
             if (mimeType.equals("application/ogg", ignoreCase = true)) return true
@@ -138,9 +142,6 @@ class PixeldrainClient(
     /** Only the ones the player can play. */
     fun audioFiles(): List<CloudFile> = files().filter { isAudio(it.name, it.mimeType) }
 
-    /**
-     * A URL the player can stream. The id alone is enough: Pixeldrain serves the bytes to anyone
-     * holding it, and the player needs no headers of its own.
-     */
-    fun streamUrl(file: CloudFile): String = "$baseUrl/api/file/${file.id}?download"
+    /** A URL the player can stream, on the host this client was built for. */
+    fun streamUrl(file: CloudFile): String = streamUrl(file, baseUrl)
 }

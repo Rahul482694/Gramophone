@@ -293,6 +293,13 @@
     <string name="settings_pixeldrain_checking">Checking with Pixeldrain</string>
     <string name="settings_pixeldrain_bad_key">Pixeldrain did not accept this key</string>
     <string name="settings_pixeldrain_unreachable">Could not reach Pixeldrain (%1$s)</string>
+    <string name="settings_cloud_files_title">Pixeldrain</string>
+    <string name="settings_cloud_files_loading">Loading your files</string>
+    <string name="settings_cloud_files_empty">No music on this account yet</string>
+    <string name="settings_cloud_files_error">Could not read the file list</string>
+    <string name="settings_cloud_files_no_key">Add your Pixeldrain key first</string>
+    <string name="settings_pixeldrain_browse">Browse files</string>
+    <string name="settings_pixeldrain_browse_summary">Play straight from the drive</string>
     <string name="settings_pixeldrain_account_summary">%1$s, %2$s plan, %3$d files, %4$s used</string>
     <!-- Settings category label for misc -->
     <string name="settings_category_misc">Misc</string>

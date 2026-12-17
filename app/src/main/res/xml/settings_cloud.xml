@@ -14,6 +14,14 @@
             app:iconSpaceReserved="false" />
 
         <Preference
+            android:icon="@drawable/ic_folder"
+            android:key="pixeldrain_browse"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_pixeldrain_browse_summary"
+            android:title="@string/settings_pixeldrain_browse"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:icon="@drawable/ic_cloud"
             android:key="pixeldrain_account"
             android:layout="@layout/preference_basic"
