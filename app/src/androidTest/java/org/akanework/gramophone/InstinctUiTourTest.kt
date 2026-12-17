@@ -400,7 +400,7 @@ class InstinctUiTourTest {
                         val keys = prefs().all.keys.filter { it.contains("pixeldrain") }
                         record(
                             "key stored",
-                            prefs().getString("pixeldrain_api_key", "").isNotEmpty(),
+                            prefs().getString("pixeldrain_api_key", "").orEmpty().isNotEmpty(),
                             keys.joinToString(",").ifEmpty { "no pixeldrain key in the preferences" }
                         )
                     }
