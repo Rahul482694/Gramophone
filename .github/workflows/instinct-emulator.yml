@@ -88,7 +88,7 @@ jobs:
             nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 180 /sdcard/tour.mp4 >/dev/null 2>&1 &
             adb shell date +%s | sed 's/$/000/' > out-recording-start.txt
             sleep 2
-            timeout 420 adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
+            timeout 900 adb shell am instrument -w -e class 'org.akanework.gramophone.InstinctUiTourTest#featureDemos' org.akanework.gramophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log || true
             adb shell pkill -INT screenrecord || true
             sleep 5
             adb pull /sdcard/tour.mp4 out/tour.mp4 || true
@@ -122,18 +122,18 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           if [ -f out/tour.mp4 ] && [ -f out/result.txt ] && [ -f out-recording-start.txt ]; then
-            python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out
+            python3 .github/scripts/cut-clips.py out/result.txt out/tour.mp4 "$(cat out-recording-start.txt)" out || echo "the tour clip could not be cut, the recording is in the artifact"
             rm -f out/tour.mp4
           else
             echo "no recording to cut"
           fi
           if [ -f out/cloud-recording.mp4 ] && [ -f out/result-cloud.txt ] && [ -f out-cloud-recording-start.txt ]; then
-            python3 .github/scripts/cut-clips.py cloud out/result-cloud.txt out/cloud-recording.mp4 "$(cat out-cloud-recording-start.txt)" out
+            python3 .github/scripts/cut-clips.py cloud out/result-cloud.txt out/cloud-recording.mp4 "$(cat out-cloud-recording-start.txt)" out || echo "the cloud clip could not be cut"
           else
             echo "no cloud recording to cut"
           fi
           if [ -f out/filter-recording.mp4 ] && [ -f out/result-filter.txt ] && [ -f out-filter-recording-start.txt ]; then
-            python3 .github/scripts/cut-clips.py filter out/result-filter.txt out/filter-recording.mp4 "$(cat out-filter-recording-start.txt)" out
+            python3 .github/scripts/cut-clips.py filter out/result-filter.txt out/filter-recording.mp4 "$(cat out-filter-recording-start.txt)" out || echo "the filter clip could not be cut"
           else
             echo "no filter recording to cut"
           fi
