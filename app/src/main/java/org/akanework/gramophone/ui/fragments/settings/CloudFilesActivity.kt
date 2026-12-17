@@ -36,6 +36,7 @@ import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.snackbar.Snackbar
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,6 +65,7 @@ class CloudFilesActivity : BaseActivity() {
     private var browserFuture: ListenableFuture<MediaBrowser>? = null
     private var files: List<CloudFile> = emptyList()
     private var provider: String = PROVIDER_PIXELDRAIN
+    private var listening = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,17 +160,26 @@ class CloudFilesActivity : BaseActivity() {
                     .build()
             )
             .build()
-        browser.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                // If the drive refuses the stream, or the player cannot open it, this is the line
-                // that says why; without it the screen just sits there doing nothing.
-                Log.w("CloudPlay", "playback error for ${file.name}", error)
-            }
+        if (!listening) {
+            listening = true
+            browser.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    // If the drive refuses the stream the screen used to sit there doing nothing.
+                    // A free Pixeldrain account rate-limits a file that has been downloaded many
+                    // times, so say what happened instead of looking broken.
+                    Log.w("CloudPlay", "playback error", error)
+                    Snackbar.make(
+                        findViewById(R.id.cloudfiles),
+                        R.string.settings_cloud_files_refused,
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                }
 
-            override fun onPlaybackStateChanged(state: Int) {
-                Log.i("CloudPlay", "playback state $state for ${file.name}")
-            }
-        })
+                override fun onPlaybackStateChanged(state: Int) {
+                    Log.i("CloudPlay", "playback state $state")
+                }
+            })
+        }
         browser.setMediaItem(item)
         browser.prepare()
         browser.play()

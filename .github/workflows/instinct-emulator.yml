@@ -95,6 +95,7 @@ jobs:
             adb install -r other-gramophone.apk || echo "the other Gramophone did not install"
             adb shell pm list packages | grep -i gramophone | tee out/packages.txt || true
             adb shell input keyevent 3; sleep 3; adb exec-out screencap -p > out/both-apps.png || true
+            adb shell input swipe 540 1800 540 400 300; sleep 3; adb exec-out screencap -p > out/app-drawer.png || true
             adb shell pm grant io.github.rahul482694.gramophone.debug android.permission.READ_MEDIA_AUDIO || true
             adb shell pm grant io.github.rahul482694.gramophone.debug android.permission.POST_NOTIFICATIONS || true
             adb shell mkdir -p /sdcard/Music/InstinctTest || true
