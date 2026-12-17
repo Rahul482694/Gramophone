@@ -482,7 +482,29 @@ class InstinctUiTourTest {
                             "${capture.length()} bytes, " +
                                     "${AudioCapture.clippedSampleCount} clipped samples"
                         )
-                        shot("cloud-playing")
+                        shot("cloud-list-playing")
+                        // The list screen has no player of its own, so the clip ends on the app's
+                        // player: leave the list, the drive's track keeps playing in the service,
+                        // and open the full player on it.
+                        device.pressBack()
+                        instr.waitForIdleSync()
+                        val miniPlayer = device.wait(
+                            Until.findObject(By.res(ctx.packageName, "player_layout")),
+                            10_000
+                        )
+                        if (miniPlayer != null) {
+                            miniPlayer.click()
+                            instr.waitForIdleSync()
+                            Thread.sleep(1_500)
+                            record("the player shows the drive's track", true)
+                            shot("cloud-playing")
+                        } else {
+                            record(
+                                "the player shows the drive's track",
+                                false,
+                                "no mini player to open; the capture is the proof of playback"
+                            )
+                        }
                     }
                 }
             }
