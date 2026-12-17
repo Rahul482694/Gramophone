@@ -464,12 +464,16 @@ class InstinctUiTourTest {
                         firstFile.click()
                         instr.waitForIdleSync()
                         result.appendText("cloud phase: tapping a file\n")
-                        // One tap can land before the player has connected. If no audio has come
-                        // through after a few seconds, tap the row again, which is what a person
-                        // would do, and give it another chance.
+                        // A free Pixeldrain account rate-limits a file that has been downloaded
+                        // repeatedly and then refuses it outright, so try the next row too: that is
+                        // what a person does when one track will not start.
                         if (!waitForAudio(6_000)) {
-                            device.findObject(By.res(ctx.packageName, "title"))?.click()
-                            instr.waitForIdleSync()
+                            val rows = device.findObjects(By.res(ctx.packageName, "title"))
+                            for (index in 1 until minOf(rows.size, 3)) {
+                                rows[index].click()
+                                instr.waitForIdleSync()
+                                if (waitForAudio(8_000)) break
+                            }
                         }
                         val reported = waitForPlayback(25_000)
                         // The player filling audio is the claim; the system's session dump is a
