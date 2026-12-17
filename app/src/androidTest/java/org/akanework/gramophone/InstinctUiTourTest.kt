@@ -364,6 +364,9 @@ class InstinctUiTourTest {
     fun cloudTour() {
         try {
             val key = InstrumentationRegistry.getArguments().getString("pixeldrainKey").orEmpty()
+            // Each phase writes itself out as it happens: if the tour stalls on the network, the
+            // file still says which step it never came back from.
+            result.appendText("cloud phase: start\n")
             record("drive key supplied", key.isNotEmpty())
             launchApp()
             mark("cloud-settings")
@@ -390,14 +393,17 @@ class InstinctUiTourTest {
                 }
                 // The row asks the API for the account when the key is saved, so the summary on it
                 // is the drive's own answer, not something this test filled in.
+                result.appendText("cloud phase: key entered\n")
                 val answer = device.wait(Until.findObject(By.textContains("plan,")), 30_000)
                 record("account row answered", answer != null, answer?.text ?: "nothing on the row")
                 shot("cloud-account")
                 mark("cloud-list")
+                result.appendText("cloud phase: account answered\n")
                 val listOpened = tapText("Browse files", 8_000)
                 record("opened the file list", listOpened)
                 if (listOpened) {
                     // Rows here are the library's own card, so the title id is the drive's files.
+                    result.appendText("cloud phase: list opened\n")
                     val firstFile = device.wait(Until.findObject(By.res(ctx.packageName, "title")), 45_000)
                     record("the drive returned files", firstFile != null, firstFile?.text ?: "no rows")
                     shot("cloud-files")
@@ -405,6 +411,7 @@ class InstinctUiTourTest {
                         mark("cloud-play")
                         firstFile.click()
                         instr.waitForIdleSync()
+                        result.appendText("cloud phase: tapping a file\n")
                         val playing = waitForPlayback(25_000)
                         record("a track plays from the drive", playing)
                         shot("cloud-playing")
