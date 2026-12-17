@@ -16,6 +16,7 @@ jobs:
   # The fork: the build that has the new features.
   fork:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -186,6 +187,7 @@ jobs:
   # Unmodified upstream beta, with only the screen tour added, so the two can be compared.
   baseline:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:

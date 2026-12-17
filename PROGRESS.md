@@ -12,6 +12,9 @@ Branch `instinct/crossfade`, tip as pushed. Everything builds in GitHub Actions 
 runs the UI tour and uploads the screen recordings, the WAV captures, the screenshots and
 `result*.txt` as the run's artifacts. Nothing builds on the machine that edits this repo.
 
+The emulator jobs now carry a 40 minute ceiling, because a hung emulator otherwise runs for an
+hour on the runner's default.
+
 Where the work stands: Pixeldrain is written and its proof run is in flight (`cloudTour` in
 `InstinctUiTourTest`); GoFile is next, and its API does not answer from the editing machine, so its
 shape is read from the runner instead. The exact next step is the last line of "Next" below.
