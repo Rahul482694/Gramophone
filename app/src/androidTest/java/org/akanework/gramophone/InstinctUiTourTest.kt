@@ -448,11 +448,24 @@ class InstinctUiTourTest {
                     shot("cloud-files")
                     if (firstFile != null) {
                         mark("cloud-play")
+                        // The capture starts before the tap, so whatever the drive sends lands in
+                        // the WAV: the point is that the audio came from the drive and reached the
+                        // player, not that the tap was quick.
+                        val capture = File(ctx.cacheDir, "cloud-playback.wav")
+                        AudioCapture.start(capture, 44100)
                         firstFile.click()
                         instr.waitForIdleSync()
                         result.appendText("cloud phase: tapping a file\n")
                         val playing = waitForPlayback(25_000)
                         record("a track plays from the drive", playing)
+                        if (playing) waitForCapture(8.0, 60_000)
+                        AudioCapture.stop()
+                        record(
+                            "captured the drive's audio",
+                            capture.exists() && capture.length() > 200_000,
+                            "${capture.length()} bytes, " +
+                                    "${AudioCapture.clippedSampleCount} clipped samples"
+                        )
                         shot("cloud-playing")
                     }
                 }
