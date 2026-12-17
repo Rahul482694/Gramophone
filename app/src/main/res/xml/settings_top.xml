@@ -63,6 +63,13 @@
         android:title="@string/settings_player_options" />
 
     <Preference
+        android:icon="@drawable/ic_cloud"
+        android:key="cloud"
+        android:layout="@layout/preference_basic"
+        android:summary="@string/settings_cloud_drives_summary"
+        android:title="@string/settings_cloud_drives" />
+
+    <Preference
         android:icon="@drawable/ic_experiment"
         android:key="experimental"
         android:layout="@layout/preference_basic"

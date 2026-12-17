@@ -33,12 +33,7 @@ data class CloudFile(
 ) {
     /** What a person reads: "2.4 GB". */
     val readableSize: String
-        get() = when {
-            size >= 1_000_000_000 -> "%.1f GB".format(size / 1_000_000_000.0)
-            size >= 1_000_000 -> "%.1f MB".format(size / 1_000_000.0)
-            size >= 1_000 -> "%.0f kB".format(size / 1_000.0)
-            else -> "$size bytes"
-        }
+        get() = CloudDriveFormat.readable(size)
 }
 
 /** What the account says about itself: who it is and what it is allowed to do. */

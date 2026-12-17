@@ -57,6 +57,10 @@ class MainSettingsFragment : BasePreferenceFragment() {
             "experimental" -> {
                 startActivity(ExperimentalSettingsActivity::class.java)
             }
+
+            "cloud" -> {
+                startActivity(CloudDrivesSettingsActivity::class.java)
+            }
         }
         return super.onPreferenceTreeClick(preference)
     }

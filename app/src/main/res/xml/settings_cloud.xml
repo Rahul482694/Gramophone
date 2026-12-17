@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:title="@string/settings_category_pixeldrain">
+
+        <EditTextPreference
+            android:dialogTitle="@string/settings_pixeldrain_key"
+            android:icon="@drawable/ic_cloud"
+            android:key="pixeldrain_api_key"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_pixeldrain_key_summary"
+            android:title="@string/settings_pixeldrain_key"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:icon="@drawable/ic_cloud"
+            android:key="pixeldrain_account"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_pixeldrain_no_key"
+            android:title="@string/settings_pixeldrain_account"
+            app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
