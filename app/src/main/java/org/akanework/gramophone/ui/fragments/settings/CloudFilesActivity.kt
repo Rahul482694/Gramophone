@@ -62,18 +62,14 @@ class CloudFilesActivity : BaseActivity() {
         val adapter = CloudFilesAdapter { file -> play(file) }
         list.adapter = adapter
 
-        val key = PreferenceManager.getDefaultSharedPreferences(this)
-            .getString("pixeldrain_api_key", "").orEmpty()
-        if (key.isBlank()) {
-            status.visibility = View.VISIBLE
-            status.text = getString(R.string.settings_cloud_files_no_key)
-            return
-        }
         status.visibility = View.VISIBLE
         status.text = getString(R.string.settings_cloud_files_loading)
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 try {
+                    val key = PreferenceManager.getDefaultSharedPreferences(this@CloudFilesActivity)
+                        .getString("pixeldrain_api_key", "").orEmpty()
+                    if (key.isBlank()) return@withContext emptyList<CloudFile>()
                     PixeldrainClient(key).audioFiles()
                 } catch (e: Exception) {
                     null
@@ -89,13 +85,22 @@ class CloudFilesActivity : BaseActivity() {
             if (loaded.isEmpty()) status.text = getString(R.string.settings_cloud_files_empty)
         }
 
+    }
+
+    /**
+     * The player is connected on the first tap, not when the screen opens: binding starts the
+     * playback service in this process, and doing that while the list is still loading is how this
+     * screen managed to hang on the emulator.
+     */
+    private fun browser(): ListenableFuture<MediaBrowser> {
+        browserFuture?.let { return it }
         val token = SessionToken(this, ComponentName(this, GramophonePlaybackService::class.java))
-        browserFuture = MediaBrowser.Builder(this, token).buildAsync()
+        return MediaBrowser.Builder(this, token).buildAsync().also { browserFuture = it }
     }
 
     /** Hands the drive's stream URL to the app's own player, so nothing about playback differs. */
     private fun play(file: CloudFile) {
-        val future = browserFuture ?: return
+        val future = browser()
         val browser: MediaController = if (future.isDone) future.get() else return
         val item = MediaItem.Builder()
             .setUri(file.directUrl ?: PixeldrainClient.streamUrl(file))
