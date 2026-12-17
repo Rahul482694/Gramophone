@@ -19,6 +19,15 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: gradle
+      # Robolectric fetches its android-all jar from Maven Central at test runtime, and a fetch that
+      # fails turns into a class-level test failure that says nothing about the code. Cache it, and
+      # give the task one more try before calling it a failure.
+      - name: Cache the Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: robolectric-${{ runner.os }}-
       - name: Set release type
         run: echo releaseType=CI > package.properties
       # GoFile does not answer from the machine that edits this repo, so its shape is read from the
@@ -53,7 +62,9 @@ jobs:
           fi
 
       - name: Crossfade logic tests
-        run: ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
+        run: |
+          ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon \
+            || ./gradlew :app:testDebugUnitTest --tests 'org.akanework.gramophone.logic.utils.*' --no-daemon
       # The emulator job compiles the tour too, and a broken tour used to cost a seventeen minute
       # emulator run to find out. Compile it here, where it takes a minute.
       - name: Compile the test APK
