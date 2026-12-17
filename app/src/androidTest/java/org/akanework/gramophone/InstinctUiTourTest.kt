@@ -397,8 +397,12 @@ class InstinctUiTourTest {
                         } ?: tapText("OK", 3_000)
                         record("key dialog confirmed", confirmed)
                         Thread.sleep(500)
-                        val saved = prefs().getString("pixeldrain_api_key", "").orEmpty()
-                        record("key stored", saved.isNotEmpty())
+                        val keys = prefs().all.keys.filter { it.contains("pixeldrain") }
+                        record(
+                            "key stored",
+                            prefs().getString("pixeldrain_api_key", "").isNotEmpty(),
+                            keys.joinToString(",").ifEmpty { "no pixeldrain key in the preferences" }
+                        )
                     }
                 }
                 // The row asks the API for the account when the key is saved, so the summary on it
@@ -423,6 +427,13 @@ class InstinctUiTourTest {
                     result.appendText("cloud phase: list opened\n")
                     val firstFile = device.wait(Until.findObject(By.res(ctx.packageName, "title")), 45_000)
                     record("the drive returned files", firstFile != null, firstFile?.text ?: "no rows")
+                    if (firstFile == null) {
+                        val shown = device.findObjects(By.clazz("android.widget.TextView"))
+                            .mapNotNull { it.text }
+                            .take(10)
+                            .joinToString(" | ")
+                        record("what the list said", false, shown.ifEmpty { "no text at all" })
+                    }
                     shot("cloud-files")
                     if (firstFile != null) {
                         mark("cloud-play")

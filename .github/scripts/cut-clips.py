@@ -74,7 +74,60 @@ def cut_filter(result_txt, recording, start_ms, out_dir):
     return 0
 
 
+# The cloud tour's three moments, each cut on its own and joined: the settings screen with the key
+# in it, the file list the drive returned, and the track playing from the drive.
+CLOUD_SEGMENTS = [
+    ("cloud-settings", 0.5, 5.0),
+    ("cloud-list", 0.5, 5.0),
+    ("cloud-play", 0.5, 6.0),
+]
+
+
+def cut_cloud(result_txt, recording, start_ms, out_dir):
+    marks = {}
+    for line in open(result_txt):
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == "TIME":
+            marks[parts[2]] = int(parts[1])
+    pieces = []
+    for index, (mark, lead, length) in enumerate(CLOUD_SEGMENTS):
+        if mark not in marks:
+            print(f"cloud: missing {mark}")
+            return 1
+        start = max(0.0, (marks[mark] - start_ms) / 1000.0 - lead)
+        end = start + lead + length
+        piece = os.path.join(out_dir, f"cloud-part{index}.mp4")
+        subprocess.run([
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-ss", f"{start:.2f}", "-to", f"{end:.2f}", "-i", recording,
+            "-vf", "scale=480:-2", "-c:v", "libx264", "-crf", "30",
+            "-preset", "veryfast", "-an", piece,
+        ], check=False)
+        if os.path.exists(piece) and os.path.getsize(piece) > 0:
+            print(f"cloud part {index}: {start:.1f}s to {end:.1f}s")
+            pieces.append(piece)
+        else:
+            print(f"cloud part {index}: ffmpeg produced nothing")
+            return 1
+    listing = os.path.join(out_dir, "cloud-parts.txt")
+    with open(listing, "w") as handle:
+        for piece in pieces:
+            handle.write(f"file '{os.path.basename(piece)}'\n")
+    out = os.path.join(out_dir, "cloud.mp4")
+    subprocess.run([
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+        "-i", listing, "-c", "copy", out,
+    ], check=False)
+    for piece in pieces:
+        os.remove(piece)
+    os.remove(listing)
+    print(f"cloud: {os.path.getsize(out)} bytes")
+    return 0
+
+
 def main():
+    if sys.argv[1] == "cloud":
+        return cut_cloud(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5])
     if sys.argv[1] == "filter":
         return cut_filter(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5])
     result_txt, recording, start_ms, out_dir = (

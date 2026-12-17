@@ -62,6 +62,11 @@ shape is read from the runner instead. The exact next step is the last line of "
 
 ## Fixed on the way, worth knowing
 
+- The cloud drives could not reach anything: the app had never asked for the INTERNET permission,
+  because a local player never needed it, so every request died before leaving the app. The tour
+  said so in the app's own words ("Could not reach Pixeldrain (Permission denied (missing INTERNET
+  permission?))"), which is why the tour now prints the screen's text when a check fails.
+
 - A test fixture carried the account holder's real email address and the names of files on his
   drive, which is his data and has no business in a public repo. The fixtures now use invented
   names, an example address and made-up counts. Worth checking any new fixture the same way.

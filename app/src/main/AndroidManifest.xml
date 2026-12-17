@@ -39,6 +39,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
         android:minSdkVersion="34" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- The cloud drives talk to their providers' own APIs; without this every request is refused
+         before it leaves the app, which is exactly what the first cloud tour showed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Remove ExoPlayer permission as we don't network playback -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
