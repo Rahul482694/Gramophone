@@ -62,8 +62,17 @@ player is recorded to its own WAV and aligned by playback position.
 1. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
-2. The next piece of his feature list is the cloud drives (Pixeldrain and GoFile first, calling each
-   provider's API directly, no rclone).
+2. The next piece is the cloud drives: Pixeldrain and GoFile first, each provider's API called
+   directly, no rclone (rclone blocks his free accounts). What that needs:
+   - a source tree in the library for a remote provider, next to the local folders;
+   - a Media3 DataSource that resolves a remote file id to a stream, so playback and the player's
+     buffering work unchanged;
+   - credentials kept in the app's own settings (his Pixeldrain API key, his GoFile token), never in
+     the repo;
+   - the same emulator proof: a screen recording of the provider being added and a track playing
+     from it, plus a unit test for the API client against a recorded response.
+3. The automatic filter clip in CI still cuts on wall clock marks, which drift here; the delivered
+   clip was cut from the recording the run keeps in the artifact.
 
 ## How to run
 
