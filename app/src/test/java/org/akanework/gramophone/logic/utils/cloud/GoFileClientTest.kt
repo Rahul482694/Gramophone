@@ -89,7 +89,9 @@ class GoFileClientTest {
 
     @Test
     fun keepsOnlyWhatThePlayerCanPlay() {
+        // "An Old Tape" has neither a type nor an extension, so nothing says it is audio and it stays
+        // out: guessing from a name like that would put videos in the player as often as songs.
         val audio = GoFileClient.audioOnly(GoFileClient.parseContents(contentsJson))
-        assertEquals(listOf("Song One.flac", "An Old Tape"), audio.map { it.name })
+        assertEquals(listOf("Song One.flac"), audio.map { it.name })
     }
 }
