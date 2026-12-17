@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.utils.cloud.CloudDriveFormat
+import org.akanework.gramophone.logic.utils.cloud.GoFileClient
 import org.akanework.gramophone.logic.utils.cloud.PixeldrainClient
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
 import org.akanework.gramophone.ui.fragments.BaseSettingsActivity
@@ -63,7 +64,23 @@ class CloudDrivesSettingsFragment : BasePreferenceFragment() {
             checkAccount()
             true
         }
+        for (key in listOf("gofile_account_id", "gofile_token")) {
+            findPreference<EditTextPreference>(key)?.apply {
+                setOnBindEditTextListener { editText ->
+                    editText.hint = getString(
+                        if (key == "gofile_token") R.string.settings_gofile_token_hint
+                        else R.string.settings_gofile_account_id_hint
+                    )
+                }
+                summaryProvider = EditTextPreference.SimpleSummaryProvider.getInstance()
+            }
+        }
+        findPreference<Preference>("gofile_account")?.setOnPreferenceClickListener {
+            checkGoFileAccount()
+            true
+        }
         checkAccount()
+        checkGoFileAccount()
     }
 
     /** Asks Pixeldrain who the key belongs to, off the main thread, and says so in the summary. */
@@ -101,8 +118,48 @@ class CloudDrivesSettingsFragment : BasePreferenceFragment() {
         }
     }
 
+    /**
+     * Asks GoFile who the pair belongs to. GoFile needs both halves: the account id is what its API
+     * addresses the account by, and the token is what authorises the call.
+     */
+    private fun checkGoFileAccount() {
+        val preference = findPreference<Preference>("gofile_account") ?: return
+        val prefs = preferenceScreen.sharedPreferences
+        val id = prefs?.getString("gofile_account_id", "").orEmpty()
+        val token = prefs?.getString("gofile_token", "").orEmpty()
+        if (id.isBlank() || token.isBlank()) {
+            preference.summary = getString(R.string.settings_gofile_no_credentials)
+            return
+        }
+        preference.summary = getString(R.string.settings_gofile_checking)
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    val client = GoFileClient(id, token)
+                    val account = client.account()
+                    if (account == null) {
+                        getString(R.string.settings_gofile_bad_credentials)
+                    } else {
+                        getString(
+                            R.string.settings_gofile_account_summary,
+                            account.tier.ifEmpty { "?" },
+                            client.files(account).size
+                        )
+                    }
+                } catch (e: Exception) {
+                    getString(
+                        R.string.settings_gofile_unreachable,
+                        e.message ?: e.javaClass.simpleName
+                    )
+                }
+            }
+            preference.summary = text
+        }
+    }
+
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == "pixeldrain_api_key") checkAccount()
+        if (key == "gofile_account_id" || key == "gofile_token") checkGoFileAccount()
     }
 
     override fun onDestroy() {

@@ -31,4 +31,34 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/settings_category_gofile">
+
+        <EditTextPreference
+            android:dialogTitle="@string/settings_gofile_account_id"
+            android:icon="@drawable/ic_cloud"
+            android:key="gofile_account_id"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_gofile_account_id_summary"
+            android:title="@string/settings_gofile_account_id"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:dialogTitle="@string/settings_gofile_token"
+            android:icon="@drawable/ic_cloud"
+            android:key="gofile_token"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_gofile_token_summary"
+            android:title="@string/settings_gofile_token"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:icon="@drawable/ic_cloud"
+            android:key="gofile_account"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/settings_gofile_no_credentials"
+            android:title="@string/settings_gofile_account"
+            app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>
