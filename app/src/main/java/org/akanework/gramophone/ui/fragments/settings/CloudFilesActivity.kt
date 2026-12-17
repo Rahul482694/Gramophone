@@ -17,16 +17,18 @@
 
 package org.akanework.gramophone.ui.fragments.settings
 
+import android.content.ComponentName
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
@@ -39,8 +41,6 @@ import org.akanework.gramophone.logic.GramophonePlaybackService
 import org.akanework.gramophone.logic.ui.BaseActivity
 import org.akanework.gramophone.logic.utils.cloud.CloudFile
 import org.akanework.gramophone.logic.utils.cloud.PixeldrainClient
-import android.content.ComponentName
-import androidx.media3.session.MediaController
 
 /**
  * His Pixeldrain files, listed the way the library lists songs: the same row, the same fonts, the

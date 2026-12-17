@@ -28,8 +28,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.utils.cloud.CloudDriveFormat
 import org.akanework.gramophone.logic.utils.cloud.PixeldrainClient
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
+import org.akanework.gramophone.ui.fragments.BaseSettingsActivity
 
 class CloudDrivesSettingsActivity : BaseSettingsActivity(
     R.string.settings_cloud_drives,
