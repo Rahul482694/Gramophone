@@ -5,6 +5,14 @@ Working branch: `instinct/crossfade` in Rahul482694/Gramophone, a fork of Foedus
 emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK` and
 `Instinct Emulator Tests` workflows.
 
+## History note
+
+The branch history was rewritten on 17 December, at his request, to take his email address, his
+Pixeldrain account name and storage numbers, and two of his own file names out of every commit that
+carried them. Every commit SHA on `instinct/crossfade` changed at that moment: anything pointing at
+an older SHA of this branch is pointing at history that no longer exists on the remote. The tree is
+otherwise unchanged, and the licence and upstream headers were not touched.
+
 ## Resume point
 
 Branch `instinct/crossfade`, tip as pushed. Everything builds in GitHub Actions on this fork:
