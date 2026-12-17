@@ -98,7 +98,13 @@ answering with what Pixeldrain says about the account (its name, plan, file coun
   in the same breath as loading the list. The service now connects on the first tap, and the key is
   read off the main thread. The workflow also pulls the ANR trace if it happens again.
 
-The list screen now loads cleanly and says "No music on this account yet", which is the truth: his
+Pixeldrain is finished. Run 50113181926 is green end to end: every cloud check passes, and the
+drive's audio measured 26.9 seconds of sound, peak -2.5 dBFS, 25.1 seconds of it above -40 dBFS,
+zero clipped samples. Two tracks from his Drive music folder were uploaded to his drive with his
+key for this proof and are kept there: "Gramophone test - Rave On - Buddy Holly.flac" (id e1oB3XDy)
+and "Gramophone test - Prisoner of Love - Perry Como.flac" (id 1pzWD3UX).
+
+The list screen loads cleanly and says "No music on this account yet", which is the truth: his
 Pixeldrain account holds no audio at all. Asked directly, it holds nothing but video, subtitles,
 one APK, one JPEG and one NFO. So the last check in the piece, a track playing from the drive, cannot
 pass until there is a music file on the drive, and that is waiting on him. The screen and the client
