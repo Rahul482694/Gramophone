@@ -388,7 +388,17 @@ class InstinctUiTourTest {
                     if (field != null) {
                         field.text = key
                         Thread.sleep(300)
-                        tapText("OK", 3_000)
+                        // The dialog's positive button, by id: its label depends on the app's theme,
+                        // and a label that does not match would leave the key unsaved and every
+                        // later step looking broken for the wrong reason.
+                        val confirmed = device.findObject(By.res("android", "button1"))?.let {
+                            it.click()
+                            true
+                        } ?: tapText("OK", 3_000)
+                        record("key dialog confirmed", confirmed)
+                        Thread.sleep(500)
+                        val saved = prefs().getString("pixeldrain_api_key", "").orEmpty()
+                        record("key stored", saved.isNotEmpty())
                     }
                 }
                 // The row asks the API for the account when the key is saved, so the summary on it
@@ -396,6 +406,13 @@ class InstinctUiTourTest {
                 result.appendText("cloud phase: key entered\n")
                 val answer = device.wait(Until.findObject(By.textContains("plan,")), 30_000)
                 record("account row answered", answer != null, answer?.text ?: "nothing on the row")
+                if (answer == null) {
+                    val shown = device.findObjects(By.clazz("android.widget.TextView"))
+                        .mapNotNull { it.text }
+                        .take(15)
+                        .joinToString(" | ")
+                    record("what the screen said", false, shown.ifEmpty { "no text at all" })
+                }
                 shot("cloud-account")
                 mark("cloud-list")
                 result.appendText("cloud phase: account answered\n")
