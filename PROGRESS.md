@@ -5,6 +5,17 @@ Working branch: `instinct/crossfade` in Rahul482694/Gramophone, a fork of Foedus
 emulator run happens in GitHub Actions in this repo, in the `Instinct Debug APK` and
 `Instinct Emulator Tests` workflows.
 
+## Resume point
+
+Branch `instinct/crossfade`, tip as pushed. Everything builds in GitHub Actions on this fork:
+`Instinct Debug APK` compiles and runs the unit tests, `Instinct Emulator Tests` boots a Pixel 6,
+runs the UI tour and uploads the screen recordings, the WAV captures, the screenshots and
+`result*.txt` as the run's artifacts. Nothing builds on the machine that edits this repo.
+
+Where the work stands: Pixeldrain is written and its proof run is in flight (`cloudTour` in
+`InstinctUiTourTest`); GoFile is next, and its API does not answer from the editing machine, so its
+shape is read from the runner instead. The exact next step is the last line of "Next" below.
+
 ## Done and committed
 
 - **Crossfade.** A second player plays the tail of the outgoing track while the incoming one starts,
@@ -66,11 +77,17 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
-0. Cloud drives, continuing: the emulator proof for Pixeldrain (key entered, row answers, file list,
-   a track playing from the drive) with a screen recording, then GoFile. GoFile's API does not
-   answer from the editing machine at all (DNS resolves, TCP 443 never connects, both `api.gofile.io`
-   and `gofile.io`), so the reachability probe runs from the runner; the client gets written against
-   what that returns.
+0. Cloud drives, continuing. Pixeldrain: the proof is `cloudTour` (open Cloud drives, type the key
+   into its row, the row answers with the account, open the file list, tap a track, it plays from
+   the drive), run by the emulator workflow with the key from the repo secret `PIXELDRAIN_KEY`.
+   GoFile: its API never answers from the editing machine (DNS resolves, TCP 443 hangs, `gofile.io`
+   too) but does from the runner, where `POST /accounts` answers in 0.33s. What the runner has shown
+   so far: `GET /accounts` with his token is 404, `/accounts/{token}` and `/accounts/me` are 403,
+   `/contents/root` and `/contents/{token}` are 401, so a GoFile token does not by itself name its
+   account. The probe now asks whether `POST /accounts` with the token answers with his own account
+   (comparing the returned token to the one given, never printing either). If it does, the client can
+   discover the account from the token alone; if not, GoFile's credential is an account id plus a
+   token and the settings row has to ask for both.
 1. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
