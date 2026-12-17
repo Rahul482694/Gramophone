@@ -40,6 +40,7 @@ import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.GramophonePlaybackService
 import org.akanework.gramophone.logic.ui.BaseActivity
 import org.akanework.gramophone.logic.utils.cloud.CloudFile
+import org.akanework.gramophone.logic.utils.cloud.GoFileClient
 import org.akanework.gramophone.logic.utils.cloud.PixeldrainClient
 
 /**
@@ -49,13 +50,28 @@ import org.akanework.gramophone.logic.utils.cloud.PixeldrainClient
  */
 class CloudFilesActivity : BaseActivity() {
 
+    companion object {
+        /** Which drive this screen is showing: Pixeldrain unless it is told otherwise. */
+        const val EXTRA_PROVIDER = "provider"
+        const val PROVIDER_PIXELDRAIN = "pixeldrain"
+        const val PROVIDER_GOFILE = "gofile"
+    }
+
     private var browserFuture: ListenableFuture<MediaBrowser>? = null
     private var files: List<CloudFile> = emptyList()
+    private var provider: String = PROVIDER_PIXELDRAIN
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_cloud_files)
-        findViewById<MaterialToolbar>(R.id.topAppBar).setNavigationOnClickListener { finish() }
+        provider = intent.getStringExtra(EXTRA_PROVIDER) ?: PROVIDER_PIXELDRAIN
+        findViewById<MaterialToolbar>(R.id.topAppBar).apply {
+            setNavigationOnClickListener { finish() }
+            title = getString(
+                if (provider == PROVIDER_GOFILE) R.string.settings_category_gofile
+                else R.string.settings_cloud_files_title
+            )
+        }
         val list = findViewById<RecyclerView>(R.id.cloudfiles)
         val status = findViewById<TextView>(R.id.cloudfiles_status)
         list.layoutManager = LinearLayoutManager(this)
@@ -67,10 +83,17 @@ class CloudFilesActivity : BaseActivity() {
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 try {
-                    val key = PreferenceManager.getDefaultSharedPreferences(this@CloudFilesActivity)
-                        .getString("pixeldrain_api_key", "").orEmpty()
-                    if (key.isBlank()) return@withContext emptyList<CloudFile>()
-                    PixeldrainClient(key).audioFiles()
+                    val prefs = PreferenceManager.getDefaultSharedPreferences(this@CloudFilesActivity)
+                    if (provider == PROVIDER_GOFILE) {
+                        val id = prefs.getString("gofile_account_id", "").orEmpty()
+                        val token = prefs.getString("gofile_token", "").orEmpty()
+                        if (id.isBlank() || token.isBlank()) return@withContext emptyList<CloudFile>()
+                        GoFileClient(id, token).audioFiles()
+                    } else {
+                        val key = prefs.getString("pixeldrain_api_key", "").orEmpty()
+                        if (key.isBlank()) return@withContext emptyList<CloudFile>()
+                        PixeldrainClient(key).audioFiles()
+                    }
                 } catch (e: Exception) {
                     null
                 }

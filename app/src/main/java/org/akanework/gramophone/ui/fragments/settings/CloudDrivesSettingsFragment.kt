@@ -75,6 +75,13 @@ class CloudDrivesSettingsFragment : BasePreferenceFragment() {
                 summaryProvider = EditTextPreference.SimpleSummaryProvider.getInstance()
             }
         }
+        findPreference<Preference>("gofile_browse")?.setOnPreferenceClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), CloudFilesActivity::class.java)
+                    .putExtra(CloudFilesActivity.EXTRA_PROVIDER, CloudFilesActivity.PROVIDER_GOFILE)
+            )
+            true
+        }
         findPreference<Preference>("gofile_account")?.setOnPreferenceClickListener {
             checkGoFileAccount()
             true
