@@ -28,6 +28,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaBrowser
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.preference.PreferenceManager
@@ -156,6 +158,17 @@ class CloudFilesActivity : BaseActivity() {
                     .build()
             )
             .build()
+        browser.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                // If the drive refuses the stream, or the player cannot open it, this is the line
+                // that says why; without it the screen just sits there doing nothing.
+                Log.w("CloudPlay", "playback error for ${file.name}", error)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                Log.i("CloudPlay", "playback state $state for ${file.name}")
+            }
+        })
         browser.setMediaItem(item)
         browser.prepare()
         browser.play()
