@@ -27,8 +27,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The answers here are recorded from Pixeldrain's own API, trimmed to a few files, so the parsing
- * is checked against what the service actually sends rather than against what it ought to send.
+ * The answers here follow the shape Pixeldrain's own API returns, so the parsing is checked against
+ * what the service actually sends rather than against what it ought to send. Every name, address
+ * and number in them is invented: a fixture in a public repo must not carry the account holder's
+ * email or the names of the files he keeps there.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -38,7 +40,7 @@ class PixeldrainClientTest {
         {"id":"74557606-bc39-4fec-9d54-7ca867acb02b","username":"somebody",
         "email":"somebody@example.com","can_upload":true,"email_verified":true,
         "subscription":{"id":"","name":"Free","type":"","file_size_limit":10000000000,
-        "file_expiry_days":60,"storage_space":-1},"storage_space_used":4000000000,"file_count":84}
+        "file_expiry_days":60,"storage_space":-1},"storage_space_used":4000000000,"file_count":7}
     """.trimIndent()
 
     private val filesJson = """
@@ -59,7 +61,7 @@ class PixeldrainClientTest {
         val account = PixeldrainClient.parseAccount(accountJson)
         assertEquals("somebody", account?.username)
         assertEquals("Free", account?.plan)
-        assertEquals(84, account?.fileCount)
+        assertEquals(7, account?.fileCount)
         assertEquals(4_000_000_000L, account?.storageUsed)
     }
 

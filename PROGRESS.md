@@ -55,6 +55,10 @@ shape is read from the runner instead. The exact next step is the last line of "
 
 ## Fixed on the way, worth knowing
 
+- A test fixture carried the account holder's real email address and the names of files on his
+  drive, which is his data and has no business in a public repo. The fixtures now use invented
+  names, an example address and made-up counts. Worth checking any new fixture the same way.
+
 - The normaliser did nothing at all: its smoothing coefficient was per sample but applied once per
   window, so the gain never left 1.0. It now walks to the measured target frame by frame.
 - Turning crossfade on and playing a track crashed the app: the second player was built on a
