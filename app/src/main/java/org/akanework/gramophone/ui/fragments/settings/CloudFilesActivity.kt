@@ -19,6 +19,7 @@ package org.akanework.gramophone.ui.fragments.settings
 
 import android.content.ComponentName
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
@@ -139,8 +140,12 @@ class CloudFilesActivity : BaseActivity() {
         val browser: MediaController = try {
             future.get()
         } catch (e: Exception) {
+            // A silent return here is how a tap can do nothing at all with no trace; say so where
+            // the tour's logcat can find it.
+            Log.w("CloudPlay", "the player did not connect", e)
             return
         }
+        Log.i("CloudPlay", "playing ${file.name} from the drive")
         val item = MediaItem.Builder()
             .setUri(file.directUrl ?: PixeldrainClient.streamUrl(file))
             .setMediaId("pixeldrain:${file.id}")

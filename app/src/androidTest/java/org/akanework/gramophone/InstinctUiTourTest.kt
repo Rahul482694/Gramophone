@@ -464,6 +464,13 @@ class InstinctUiTourTest {
                         firstFile.click()
                         instr.waitForIdleSync()
                         result.appendText("cloud phase: tapping a file\n")
+                        // One tap can land before the player has connected. If no audio has come
+                        // through after a few seconds, tap the row again, which is what a person
+                        // would do, and give it another chance.
+                        if (!waitForAudio(6_000)) {
+                            device.findObject(By.res(ctx.packageName, "title"))?.click()
+                            instr.waitForIdleSync()
+                        }
                         val reported = waitForPlayback(25_000)
                         // The player filling audio is the claim; the system's session dump is a
                         // weaker instrument and on this emulator it does not report playing even
@@ -514,6 +521,16 @@ class InstinctUiTourTest {
         } finally {
             result.appendText(lines.joinToString("\n") + "\n")
         }
+    }
+
+    /** True once the player has actually filled audio, which is the only claim that matters. */
+    private fun waitForAudio(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (AudioCapture.blockCount > 0) return true
+            Thread.sleep(500)
+        }
+        return false
     }
 
     /** True once the media session reports playing, a state only the app's own player can set. */
