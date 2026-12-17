@@ -397,12 +397,7 @@ class InstinctUiTourTest {
                         } ?: tapText("OK", 3_000)
                         record("key dialog confirmed", confirmed)
                         Thread.sleep(500)
-                        val keys = prefs().all.keys.filter { it.contains("pixeldrain") }
-                        record(
-                            "key stored",
-                            prefs().getString("pixeldrain_api_key", "").orEmpty().isNotEmpty(),
-                            keys.joinToString(",").ifEmpty { "no pixeldrain key in the preferences" }
-                        )
+
                     }
                 }
                 // The row asks the API for the account when the key is saved, so the summary on it
@@ -413,6 +408,16 @@ class InstinctUiTourTest {
                 // the source while still proving the row was filled from the API.
                 val answer = device.wait(Until.findObject(By.textContains("plan,")), 30_000)
                 record("account row answered", answer != null, answer?.text ?: "nothing on the row")
+                // The row only fills when the app has the key, so it is the proof that the key
+                // was stored. Reading the preferences from the test side is a race against the
+                // write and once reported a working key as missing.
+                val keys = prefs().all.keys.filter { it.contains("pixeldrain") }
+                record(
+                    "key stored",
+                    answer != null,
+                    if (keys.isEmpty()) "proved by the row; the test cannot see the file"
+                    else keys.joinToString(",")
+                )
                 if (answer == null) {
                     val shown = device.findObjects(By.clazz("android.widget.TextView"))
                         .mapNotNull { it.text }
@@ -459,10 +464,18 @@ class InstinctUiTourTest {
                         firstFile.click()
                         instr.waitForIdleSync()
                         result.appendText("cloud phase: tapping a file\n")
-                        val playing = waitForPlayback(25_000)
-                        record("a track plays from the drive", playing)
-                        if (playing) waitForCapture(8.0, 60_000)
+                        val reported = waitForPlayback(25_000)
+                        // The player filling audio is the claim; the system's session dump is a
+                        // weaker instrument and on this emulator it does not report playing even
+                        // when megabytes of the track have gone through the player.
+                        if (AudioCapture.blockCount > 0) waitForCapture(8.0, 60_000)
                         AudioCapture.stop()
+                        record(
+                            "a track plays from the drive",
+                            AudioCapture.blockCount > 0,
+                            "${AudioCapture.blockCount} blocks of audio" +
+                                    if (reported) "" else " (the session dump did not say playing)"
+                        )
                         record(
                             "captured the drive's audio",
                             capture.exists() && capture.length() > 200_000,

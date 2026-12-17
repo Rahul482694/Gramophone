@@ -230,6 +230,29 @@ def mode_crossfade(path):
     return 0 if ok else 1
 
 
+def mode_cloud(path):
+    """One stretch of a track playing from a drive: audible, sustained, and not clipping."""
+    data, rate = load(path)
+    if len(data) == 0:
+        print("cloud: no samples")
+        return 1
+    seconds = len(data) / rate
+    peak = float(np.abs(data).max())
+    level, step = envelope(data, rate)
+    longest = run = 0
+    for value in level:
+        run = run + 1 if db(value) > -40.0 else 0
+        longest = max(longest, run)
+    clipped = int((np.abs(data) > 0.999).sum())
+    print(
+        f"cloud: {seconds:.1f}s of audio, peak {db(peak):.1f} dBFS, "
+        f"longest run above -40 dBFS {longest * step:.1f}s, {clipped} clipped samples"
+    )
+    ok = seconds > 4.0 and db(peak) > -20.0 and longest * step >= 2.0 and clipped == 0
+    print("cloud: PASS" if ok else "cloud: FAIL")
+    return 0 if ok else 1
+
+
 def main():
     if len(sys.argv) < 3:
         print(__doc__)
@@ -245,6 +268,8 @@ def main():
             at = float(args[1])
             print(f"measuring the step across the handover at {at:.1f} s")
         return mode_normalisation(sys.argv[2], sys.argv[3], window, at)
+    if mode == "cloud":
+        return mode_cloud(sys.argv[2])
     if mode == "crossfade":
         return mode_crossfade(sys.argv[2])
     print(__doc__)

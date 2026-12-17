@@ -96,7 +96,7 @@ jobs:
             sleep 3
             adb pull /data/data/org.akanework.gramophone.debug/files/screens out/screens || true
             adb pull /data/data/org.akanework.gramophone.debug/files/result.txt out/ || true
-            for w in crossfade-capture capture-normalisation-off capture-normalisation-on real-normalisation-off real-normalisation-on; do adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true; done
+            for w in crossfade-capture capture-normalisation-off capture-normalisation-on real-normalisation-off real-normalisation-on cloud-playback; do adb pull /data/data/org.akanework.gramophone.debug/cache/$w.wav out/ || true; done
             nohup adb shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 120 /sdcard/filter.mp4 >/dev/null 2>&1 &
             adb shell date +%s | sed 's/$/000/' > out-filter-recording-start.txt
             sleep 2
@@ -157,6 +157,11 @@ jobs:
             /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/capture-normalisation-off.wav out/capture-normalisation-on.wav | tee out/normalisation-analysis.txt || failed=1
           else
             echo "the normalisation captures were not pulled"; failed=1
+          fi
+          if [ -f out/cloud-playback.wav ]; then
+            /tmp/py/bin/python .github/scripts/analyze-capture.py cloud out/cloud-playback.wav | tee out/cloud-analysis.txt || failed=1
+          else
+            echo "the cloud playback capture was not pulled"; failed=1
           fi
           if [ -f out/real-normalisation-off.wav ] && [ -f out/real-normalisation-on.wav ]; then
             /tmp/py/bin/python .github/scripts/analyze-capture.py normalisation out/real-normalisation-off.wav out/real-normalisation-on.wav | tee out/real-normalisation-analysis.txt || failed=1
