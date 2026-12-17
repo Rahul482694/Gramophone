@@ -550,10 +550,20 @@ class InstinctUiTourTest {
         // Long press the song, then use the new menu entry.
         val song = device.wait(Until.findObject(By.textContains("Instinct Tone A")), 10_000)
         if (song != null) {
+            // The menu opens from the row's own button in the list layout; a long press only opens
+            // it in the grid layouts. Try the long press first so both paths are exercised, then
+            // fall back to the button the list actually shows.
             song.longClick()
             instr.waitForIdleSync()
             Thread.sleep(700)
-            record("excluded from the song menu", tapText("Exclude from library", 3_000))
+            var excluded = tapText("Exclude from library", 2_000)
+            if (!excluded) {
+                device.click(device.displayWidth - 40, song.visibleBounds.centerY())
+                instr.waitForIdleSync()
+                Thread.sleep(700)
+                excluded = tapText("Exclude from library", 3_000)
+            }
+            record("excluded from the song menu", excluded)
         } else {
             record("found the song to exclude", false)
         }
