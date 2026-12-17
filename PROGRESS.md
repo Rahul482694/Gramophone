@@ -153,11 +153,17 @@ player is recorded to its own WAV and aligned by playback position.
 
 ## Next
 
-0. A signed release APK he can install, published as a GitHub release on this fork. Release builds
-   need a keystore that outlives the runner, so it is generated once and kept in repo secrets
+0. A signed release APK he can install, published as a GitHub release on this fork:
+   `.github/workflows/instinct-release.yml`, started by hand (`workflow_dispatch`). Release builds
+   need a keystore that outlives the runner, so one was generated once and kept in repo secrets
    (`RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
-   `RELEASE_KEY_PASSWORD`); the workflow decodes it, signs `assembleRelease` with it and attaches
-   the APK to the release. The direct link and the install notes go to main for him.
+   `RELEASE_KEY_PASSWORD`); the build job decodes it, signs `assembleRelease` with it, prints the
+   badging and the certificate, and uploads the APK. A release build is minified and shrunk, which
+   is where a screen that inflates a custom view can die while the debug build is fine, so the
+   `smoke` job installs that exact file on an emulator, opens the library, the settings, About, the
+   cloud drives screen and the audio settings by name, and fails on any `FATAL EXCEPTION` in the log
+   (`.github/scripts/release-smoke.sh`). Only then does the `publish` job create the release with
+   the install notes. The direct link and the notes go to main for him.
 1. GoFile: once his account id arrives, the settings row asks for it as well as the token, the
    account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
 2. The two players' streams are mixed into one capture by wall clock, which the emulator makes
