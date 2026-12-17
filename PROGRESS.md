@@ -91,8 +91,16 @@ used"), the file list opening. Two things it has caught, both real:
   in the same breath as loading the list. The service now connects on the first tap, and the key is
   read off the main thread. The workflow also pulls the ANR trace if it happens again.
 
-Still failing at the time of writing: the drive's files themselves have not been listed yet, so the
-"a track plays from the drive" check has never run. That is the next thing to close.
+The list screen now loads cleanly and says "No music on this account yet", which is the truth: his
+Pixeldrain account holds no audio at all. Asked directly, nothing but video, subtitles,
+one APK, one JPEG and one NFO. So the last check in the piece, a track playing from the drive, cannot
+pass until there is a music file on the drive, and that is waiting on him. The screen and the client
+are finished; only the playback proof is blocked.
+
+GoFile is written to the same shape: its own two credentials (account id and token, because a token
+cannot find its account), an account row that asks GoFile, and the same file screen opened with a
+provider argument. Its file list cannot be proven live yet either, for the same class of reason: it
+needs his account id, which the API will not give up from the token alone.
 
 ## Proven, from a green run of this build (cc527ea8)
 
