@@ -5,8 +5,9 @@ on:
     branches: [ "instinct/**" ]
     # A commit that only touches CI or notes cannot change the app, so it does not need an
     # emulator run: those take fifteen minutes each and queue behind one another.
+    # A change to the workflow is exactly the kind of change that needs a run to validate it, so
+    # only notes and docs are skipped here.
     paths-ignore:
-      - '.github/**'
       - '**.md'
       - 'PROGRESS.md'
 
@@ -69,6 +70,25 @@ jobs:
             sleep 10
           done
           ls "$ANDROID_HOME/ndk" || true
+
+      # Pixeldrain refuses a file after a handful of downloads from the same kind of address (403,
+      # "hotlinking"), which is what killed the two tracks uploaded for the first proof. So each run
+      # puts one fresh copy of a real recording on his drive, plays that, and takes it off again.
+      - name: Put a fresh real recording on his drive for the cloud proof
+        env:
+          PIXELDRAIN_KEY: ${{ secrets.PIXELDRAIN_KEY }}
+        run: |
+          set -e
+          if [ -z "$PIXELDRAIN_KEY" ]; then echo "no Pixeldrain key, the cloud proof will be skipped"; exit 0; fi
+          NAME="Gramophone test - On The Sunny Side Of Life - $(date -u +%Y%m%d-%H%M).mp3"
+          ENCODED=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$NAME")
+          RESP=$(curl -s --fail -u ":$PIXELDRAIN_KEY" -X PUT \
+            --data-binary @real-music/instinct-quiet.mp3 -H "Content-Type: audio/mpeg" \
+            "https://pixeldrain.com/api/file/$ENCODED")
+          ID=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
+          test -n "$ID"
+          echo "CLOUD_PROOF_FILE=$ID" >> "$GITHUB_ENV"
+          echo "a fresh track is on the drive for this run: $ID"
 
       - name: Enable KVM
         run: |
@@ -203,6 +223,18 @@ jobs:
           fi
           echo "audio checks failed: $failed"
           exit $failed
+
+      # The proof track exists only for this run; leaving it would spend his storage for nothing.
+      - name: Take the proof track off his drive again
+        if: always()
+        env:
+          PIXELDRAIN_KEY: ${{ secrets.PIXELDRAIN_KEY }}
+        run: |
+          if [ -n "${CLOUD_PROOF_FILE:-}" ]; then
+            curl -s -o /dev/null -u ":$PIXELDRAIN_KEY" -X DELETE \
+              "https://pixeldrain.com/api/file/$CLOUD_PROOF_FILE" || true
+            echo "took the proof track off the drive"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

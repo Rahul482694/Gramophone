@@ -82,11 +82,11 @@ account id. The exact next step is the last line of "Next" below.
 - **Emulator harness.** `InstinctUiTourTest` walks every screen (screenshot plus accessibility tree)
   and drives the new features through their own UI, marking wall clock times so the screen recording
   can be cut into short clips. A baseline job runs the same screen tour on unmodified upstream and
-  `compare-screens.py` diffs the screens. The fork job is green; the baseline job was not: the file
-  filter tour sits above the marker that separates the screen tour from the new features, so the
-  trimmed copy still called `runFilterDemo` and the upstream build could not compile it. The trim
-  now drops any test that calls one of the fork's demos, and the copy is renamed to upstream's
-  package, which the namespace move made necessary.
+  `compare-screens.py` diffs the screens. The baseline job broke when the file filter tour moved
+  above the marker that separates the screen tour from the new features: the trimmed copy still
+  called `runFilterDemo` and upstream could not compile it. The trim now drops any test that calls
+  one of the fork's demos, and the copy is renamed to upstream's package, which the namespace move
+  made necessary. The baseline job is green again on that fix.
 
 ## Fixed on the way, worth knowing
 
@@ -130,11 +130,17 @@ https://pixeldrain.com/u/e1oB3XDy) and "Gramophone test - Prisoner of Love - Per
 `1pzWD3UX`, https://pixeldrain.com/u/1pzWD3UX). His own account holds no music, which is why these
 two files exist at all.
 
-A free Pixeldrain account rate-limits a file that has been downloaded repeatedly: asking for
-`1pzWD3UX` again answers 403 `file_rate_limited_captcha_required` ("we have detected the use of
-hotlinking for this file"), while `e1oB3XDy` still streams. That is the service, not the app, and it
-will happen to him too. The tour now taps the next track when one is refused, and the app says so on
-screen instead of looking broken: a line under the list naming the reason, added in 5a2e468d.
+A free Pixeldrain account refuses a file once it has been downloaded a handful of times from the
+same kind of address: both uploaded tracks now answer 403 `file_rate_limited_captcha_required` ("we
+have detected the use of hotlinking for this file"), authenticated or not, while a freshly uploaded
+file streams five times in a row. That is the service, not the app, and it will happen to him too,
+so the app says so on screen instead of looking broken: a line under the list naming the reason
+(5a2e468d), and the tour taps the next track when one is refused.
+
+Because of that, each emulator run now puts one fresh copy of a real recording on his drive
+(`real-music/instinct-quiet.mp3`, a 1925 dance orchestra from the Internet Archive), plays that, and
+deletes it again at the end of the job. The two tracks from his Drive music folder stay in his
+Pixeldrain as he asked, but they cannot be the per-run proof any more: Pixeldrain has them blocked.
 
 GoFile is written to the same shape: its own two credentials (account id and token, because a token
 cannot find its account), an account row that asks GoFile, and the same file screen opened with a
