@@ -83,3 +83,5 @@ jobs:
           name: ${{ env.APK_NAME }}
           path: ${{ env.APK }}
           compression-level: 9
+
+# touched to make GitHub re-register this workflow after it stopped starting runs
