@@ -9,6 +9,7 @@ name: Instinct Release APK
 # Tags do not start workflows on this fork (a release-* tag and a proof-* tag both produced no run),
 # and workflow_dispatch only works once this file is on the default branch.
 on:
+  workflow_call:
   push:
     branches:
       - 'release-build'

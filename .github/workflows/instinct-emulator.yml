@@ -243,6 +243,16 @@ jobs:
           path: out
           if-no-files-found: warn
 
+  # A release is cut by a commit whose message says [release]. Tags do not start workflows on this
+  # fork and workflow_dispatch needs the file on the default branch, so this is the trigger that
+  # works: the release workflow itself is called from here.
+  release:
+    if: ${{ contains(github.event.head_commit.message, '[release]') }}
+    uses: ./.github/workflows/instinct-release.yml
+    permissions:
+      contents: write
+    secrets: inherit
+
   # Unmodified upstream beta, with only the screen tour added, so the two can be compared.
   baseline:
     runs-on: ubuntu-latest
