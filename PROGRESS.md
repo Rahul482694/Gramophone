@@ -178,8 +178,10 @@ player is recorded to its own WAV and aligned by playback position.
    account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
    A GoFile token cannot name its own account (`/accounts/{token}` is 403, `/contents/root` is 401,
    and posting an account with the token mints a fresh guest), which is why the id is needed.
-1. The release build's cloud playback: `.github/workflows/instinct-release-proof.yml` proves the
-   published APK itself, cut by pushing a tag named after the release (`proof-release-20261217-2144`).
+1. The release build's cloud playback: the `prove` job in `.github/workflows/instinct-release.yml`
+   proves the published APK itself, cut by pushing a tag named after the release
+   (`proof-release-20261217-2144`). It lives in that file because a brand new workflow file is not
+   registered for tag pushes until GitHub has seen it, and a `proof-*` tag only runs that job.
    It downloads that release's APK, uploads a fresh real recording to his drive, drives the app from
    the shell (a release build has no test harness, so every tap comes from a uiautomator dump), and
    decides from the system rather than from the app: the media session's state and position between
