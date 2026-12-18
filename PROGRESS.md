@@ -86,7 +86,10 @@ account id. The exact next step is the last line of "Next" below.
   above the marker that separates the screen tour from the new features: the trimmed copy still
   called `runFilterDemo` and upstream could not compile it. The trim now drops any test that calls
   one of the fork's demos, and the copy is renamed to upstream's package, which the namespace move
-  made necessary. The baseline job is green again on that fix.
+  made necessary. Both are green again, and the comparison really runs now: the baseline job had
+  gone green while driving a test package that no longer existed after the namespace move, so it
+  uploaded nothing and the compare job failed on the missing artifact. It now names upstream's
+  package and fails if the tour left no screenshots.
 
 ## Fixed on the way, worth knowing
 
@@ -142,6 +145,10 @@ Because of that, each emulator run now puts one fresh copy of a real recording o
 deletes it again at the end of the job. The two tracks from his Drive music folder stay in his
 Pixeldrain as he asked, but they cannot be the per-run proof any more: Pixeldrain has them blocked.
 
+That works. Run 50184410159 is green in all three jobs (fork, baseline, compare), and the cloud
+capture measured 15.8 seconds of sound, peak -9.8 dBFS, 15.0 seconds of it above -40 dBFS, zero
+clipped samples, from the track uploaded at the start of that run.
+
 GoFile is written to the same shape: its own two credentials (account id and token, because a token
 cannot find its account), an account row that asks GoFile, and the same file screen opened with a
 provider argument. Its live proof waits on his account id, which the API will not give up from the
@@ -172,12 +179,18 @@ player is recorded to its own WAV and aligned by playback position.
    A GoFile token cannot name its own account (`/accounts/{token}` is 403, `/contents/root` is 401,
    and posting an account with the token mints a fresh guest), which is why the id is needed.
 1. The release build's cloud playback is not proven yet: the tour runs against the debug build, and
-   the release smoke only opens screens. Running the Pixeldrain playback on a release APK would
-   close that gap.
-2. The two players' streams are mixed into one capture by wall clock, which the emulator makes
+   the release smoke only opens screens. It cannot be closed the same way, because the audio capture
+   the tour measures is debug-only (`BuildConfig.DEBUG`), so a release build has nothing to record
+   with. His own test on his phone is the honest proof there; a release-build playback check would
+   need a different instrument, such as the session dump, which this emulator does not report
+   reliably.
+2. The file-filter step in the tour is intermittent: it failed once with "excluded from the song
+   menu" and passed in the runs before and after. It finds the row's own more button, which is the
+   fragile part.
+3. The two players' streams are mixed into one capture by wall clock, which the emulator makes
    unreliable; recording each player to its own WAV and aligning them by playback position would
    make the crossfade check stricter than it is today.
-3. The automatic filter clip in CI still cuts on wall clock marks, which drift here; the delivered
+4. The automatic filter clip in CI still cuts on wall clock marks, which drift here; the delivered
    clip was cut from the recording the run keeps in the artifact.
 
 ## How to run
