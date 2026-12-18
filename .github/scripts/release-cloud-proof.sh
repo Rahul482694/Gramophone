@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Plays a track from his Pixeldrain on the published release APK, driven from the shell because a
+# release build has no test harness: every tap comes from a uiautomator dump, and the proof is what
+# the system reports (the media session's state and position, the mixer's active track, the audio
+# service's player), not anything the app records about itself.
+set -x
+PKG=io.github.rahul482694.gramophone
+mkdir -p out
+: > out/cloud-proof.txt
+
+say() { echo "$@" | tee -a out/cloud-proof.txt; }
+
+adb root || true
+sleep 3
+adb wait-for-device
+adb install -r out/published-release.apk
+adb shell pm list packages | grep -i gramophone | tee out/packages.txt || true
+adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+adb shell dumpsys package "$PKG" > out/package-dump.txt || true
+grep -E "versionName|versionCode" out/package-dump.txt | head -2
+adb logcat -c
+
+dump_ui() {
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    if adb pull /sdcard/ui.xml out/ui.xml > /dev/null 2>&1 && [ -s out/ui.xml ]; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+tap_text() { # $1 text to find, $2 nth match
+  dump_ui || { say "could not dump the screen looking for $1"; return 1; }
+  local xy
+  xy=$(python3 .github/scripts/find-node.py out/ui.xml "$1" "${2:-0}") || { say "no '$1' on the screen"; return 1; }
+  say "tapping '$1' at $xy"
+  adb shell input tap $xy
+  sleep 2
+}
+
+adb shell am start -W -n "$PKG/.ui.fragments.settings.CloudDrivesSettingsActivity"
+sleep 5
+adb exec-out screencap -p > out/01-cloud-settings.png || true
+
+tap_text "API key" || say "could not open the key dialog"
+sleep 2
+adb shell input text "$PIXELDRAIN_KEY"
+sleep 1
+tap_text "OK" || tap_text "Save" || say "could not confirm the key dialog"
+sleep 6
+adb exec-out screencap -p > out/02-key-entered.png || true
+
+tap_text "Browse files" || say "could not open the file list"
+sleep 10
+adb exec-out screencap -p > out/03-files.png || true
+
+# The run uploads a fresh track before this script starts, and the list is newest first, so the
+# first row is the track this proof is about.
+tap_text "Gramophone test" || say "the fresh track is not on the list"
+sleep 10
+adb exec-out screencap -p > out/04-playing.png || true
+
+adb shell dumpsys media_session > out/media-session-1.txt || true
+sleep 8
+adb shell dumpsys media_session > out/media-session-2.txt || true
+adb shell dumpsys audio > out/dumpsys-audio.txt || true
+adb shell dumpsys media.audio_flinger > out/audio-flinger.txt || true
+adb logcat -d > out/logcat-release.txt || true
+
+say "----- what the app said -----"
+grep -iE "CloudPlay|pixeldrain|403|InvalidResponseCode" out/logcat-release.txt | tail -20 | tee -a out/cloud-proof.txt || true
+
+python3 .github/scripts/check-release-playback.py out | tee -a out/cloud-proof.txt

@@ -1,0 +1,100 @@
+name: Instinct Release Playback Proof
+
+# Proves that the APK he actually downloads plays a track from his drive. A release build has no
+# test harness and no audio tap, so the proof is driven from the shell and read from the system: the
+# media session's state and position, the mixer's active track for the app's uid, and the audio
+# service's started player.
+#
+# Cut by pushing a tag named after the release to prove:
+#   git tag proof-release-20261217-2144 <sha> && git push origin proof-release-20261217-2144
+on:
+  push:
+    tags:
+      - 'proof-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out which release to prove
+        run: |
+          REL="${GITHUB_REF_NAME#proof-}"
+          if [ "$REL" = "$GITHUB_REF_NAME" ]; then echo "a proof tag looks like proof-<release tag>"; exit 1; fi
+          echo "RELEASE_TAG=$REL" >> "$GITHUB_ENV"
+          echo "proving release $REL"
+
+      - name: Download the published APK
+        run: |
+          mkdir -p out
+          curl -sSL --fail -o out/published-release.apk \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/gramophone-release.apk"
+          ls -l out/published-release.apk
+          sha256sum out/published-release.apk | tee out/apk-sha256.txt
+
+      # A release build cannot be driven by the tour, so the proof uploads its own fresh track: the
+      # list is newest first, and the script taps the first row.
+      - name: Put a fresh real recording on his drive for the proof
+        env:
+          PIXELDRAIN_KEY: ${{ secrets.PIXELDRAIN_KEY }}
+        run: |
+          set -e
+          if [ -z "$PIXELDRAIN_KEY" ]; then echo "no Pixeldrain key, the proof cannot run"; exit 1; fi
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          mkdir -p real-music
+          curl -sSL --fail --retry 3 -o real-music/quiet.flac \
+            "https://archive.org/download/majestic-dance-orchestra-on-the-sunny-side-of-life-fox-trot-banner-15950-1557-b/Majestic%20Dance%20Orchestra%20-%20On%20The%20Sunny%20Side%20Of%20Life%20%28Fox%20Trot%29%20-%20Banner%2015950%2C%201557-B%20-%20May%201%2C%201925.flac"
+          ffmpeg -hide_banner -loglevel error -y -ss 32 -t 15 -i real-music/quiet.flac \
+            -codec:a libmp3lame -b:a 64k -ac 1 -ar 44100 real-music/proof.mp3
+          NAME="Gramophone test - On The Sunny Side Of Life - $(date -u +%Y%m%d-%H%M).mp3"
+          ENCODED=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$NAME")
+          RESP=$(curl -s --fail -u ":$PIXELDRAIN_KEY" -X PUT \
+            --data-binary @real-music/proof.mp3 -H "Content-Type: audio/mpeg" \
+            "https://pixeldrain.com/api/file/$ENCODED")
+          ID=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
+          test -n "$ID"
+          echo "CLOUD_PROOF_FILE=$ID" >> "$GITHUB_ENV"
+          echo "fresh proof track on the drive: $ID"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The runner hands this script to the shell a line at a time, so the proof lives in a file.
+      - name: Play the drive's track on the published APK
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PIXELDRAIN_KEY: ${{ secrets.PIXELDRAIN_KEY }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none
+          script: bash .github/scripts/release-cloud-proof.sh
+
+      - name: Take the proof track off his drive again
+        if: always()
+        env:
+          PIXELDRAIN_KEY: ${{ secrets.PIXELDRAIN_KEY }}
+        run: |
+          if [ -n "${CLOUD_PROOF_FILE:-}" ]; then
+            curl -s -o /dev/null -u ":$PIXELDRAIN_KEY" -X DELETE \
+              "https://pixeldrain.com/api/file/$CLOUD_PROOF_FILE" || true
+            echo "took the proof track off the drive"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-playback-proof
+          path: out/

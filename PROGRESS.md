@@ -178,12 +178,12 @@ player is recorded to its own WAV and aligned by playback position.
    account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
    A GoFile token cannot name its own account (`/accounts/{token}` is 403, `/contents/root` is 401,
    and posting an account with the token mints a fresh guest), which is why the id is needed.
-1. The release build's cloud playback is not proven yet: the tour runs against the debug build, and
-   the release smoke only opens screens. It cannot be closed the same way, because the audio capture
-   the tour measures is debug-only (`BuildConfig.DEBUG`), so a release build has nothing to record
-   with. His own test on his phone is the honest proof there; a release-build playback check would
-   need a different instrument, such as the session dump, which this emulator does not report
-   reliably.
+1. The release build's cloud playback: `.github/workflows/instinct-release-proof.yml` proves the
+   published APK itself, cut by pushing a tag named after the release (`proof-release-20261217-2144`).
+   It downloads that release's APK, uploads a fresh real recording to his drive, drives the app from
+   the shell (a release build has no test harness, so every tap comes from a uiautomator dump), and
+   decides from the system rather than from the app: the media session's state and position between
+   two reads, the mixer's active track for the app's uid, and the audio service's started player.
 2. The file-filter step in the tour is intermittent: it failed once with "excluded from the song
    menu" and passed in the runs before and after. It finds the row's own more button, which is the
    fragile part.
