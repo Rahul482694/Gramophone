@@ -178,14 +178,14 @@ player is recorded to its own WAV and aligned by playback position.
    account row answers, and `cloudTour` proves a GoFile track the same way Pixeldrain's is proven.
    A GoFile token cannot name its own account (`/accounts/{token}` is 403, `/contents/root` is 401,
    and posting an account with the token mints a fresh guest), which is why the id is needed.
-1. The release build's cloud playback: the `prove` job in `.github/workflows/instinct-release.yml`
-   proves the published APK itself, cut by pushing a tag named after the release
-   (`proof-release-20261217-2144`). It lives in that file because a brand new workflow file is not
-   registered for tag pushes until GitHub has seen it, and a `proof-*` tag only runs that job.
-   It downloads that release's APK, uploads a fresh real recording to his drive, drives the app from
-   the shell (a release build has no test harness, so every tap comes from a uiautomator dump), and
-   decides from the system rather than from the app: the media session's state and position between
-   two reads, the mixer's active track for the app's uid, and the audio service's started player.
+1. The release build's cloud playback is now part of the release itself: the `prove` job in
+   `.github/workflows/instinct-release.yml` takes the APK the build produced (the same file the
+   publish job uploads, sha256 printed), uploads a fresh real recording to his drive, drives the app
+   from the shell (a release build has no test harness, so every tap comes from a uiautomator dump),
+   and decides from the system rather than from the app: the media session's state and position
+   between two reads, the mixer's active track for the app's uid, and the audio service's started
+   player. `publish` waits for it, so nothing is released unproven. A separate proof-tag trigger was
+   tried first and never produced a run, which is why the proof sits in the release flow.
 2. The file-filter step in the tour is intermittent: it failed once with "excluded from the song
    menu" and passed in the runs before and after. It finds the row's own more button, which is the
    fragile part.
